@@ -1,0 +1,45 @@
+# Industry template: everything that differs between industries lives here, not in code.
+# The industry is not final yet; real estate is the demo template.
+id: real-estate
+name: Real estate
+
+qualification_fields:
+  - key: budget
+    label: Budget
+    question_hinglish: "Aapka budget roughly kitna hai?"
+  - key: location
+    label: Location
+    question_hinglish: "Kaunsa area prefer karenge?"
+  - key: config
+    label: Configuration
+    question_hinglish: "1, 2 ya 3 BHK dekh rahe hain?"
+  - key: timeline
+    label: Timeline
+    question_hinglish: "Kab tak lena plan kar rahe hain?"
+  - key: purpose
+    label: Purpose
+    question_hinglish: "Khud rehne ke liye ya investment ke liye?"
+
+stages: [new, qualified, visit_booked, negotiation, won, lost]
+booking_noun: site visit
+
+scoring:
+  hot: "budget, location and timeline within 3 months are all known"
+  warm: "at least budget or location known"
+  cold: "nothing qualified yet, or timeline over 12 months"
+
+approval_policy:
+  discount_auto_approve_max_pct: 2
+  bookings_outside_hours: require_approval
+  outbound_to_lost_leads: require_approval
+
+follow_ups:
+  - after: 1d
+    when: no_reply
+    template: gentle_nudge
+  - after: 3d
+    when: no_reply
+    template: new_options
+  - after: 1d
+    when: visit_done
+    template: visit_feedback

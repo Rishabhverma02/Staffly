@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+/* Dark mode follows the data-theme attribute on <html> (set by ThemeToggle / the inline script in layout). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f9f9f9;
+  --surface: #ffffff;
+  --subtle: #f2f2f3;
+  --border: rgba(11, 11, 11, 0.1);
+  --fg: #191919;
+  --muted: #666666;
+  --accent: #257de0;
+  --accent-soft: #e6f0fc;
+  --accent-fg: #ffffff;
+
+  /* status: always paired with an icon + label, never colour alone */
+  --good: #0aac23;
+  --good-text: #006c10;
+  --good-soft: #e5f6e8;
+  --warning: #fbb315;
+  --warning-text: #8a5a00;
+  --warning-soft: #fff4dc;
+  --critical: #dc3c3d;
+  --critical-text: #b42324;
+  --critical-soft: #fde8e8;
+
+  /* chart chrome */
+  --chart-grid: #e7e7e7;
+  --chart-axis: #c2c2c2;
+  --series-1: #257de0;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0b0b;
+  --surface: #191919;
+  --subtle: #232323;
+  --border: rgba(255, 255, 255, 0.1);
+  --fg: #efefef;
+  --muted: #9c9c9c;
+  --accent: #338ced;
+  --accent-soft: #13263d;
+  --accent-fg: #ffffff;
+
+  --good: #0aac23;
+  --good-text: #53c556;
+  --good-soft: #10291a;
+  --warning: #fbb315;
+  --warning-text: #fbc54a;
+  --warning-soft: #2e2410;
+  --critical: #dc3c3d;
+  --critical-text: #f07a7a;
+  --critical-soft: #331616;
+
+  --chart-grid: #303030;
+  --chart-axis: #474747;
+  --series-1: #338ced;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-good: var(--good);
+  --color-good-text: var(--good-text);
+  --color-good-soft: var(--good-soft);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-critical: var(--critical);
+  --color-critical-text: var(--critical-text);
+  --color-critical-soft: var(--critical-soft);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

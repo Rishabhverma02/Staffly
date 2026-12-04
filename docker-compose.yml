@@ -1,0 +1,43 @@
+# Local development stack. The web app runs outside Docker with `npm run dev` for fast reloads.
+#   docker compose up -d db redis     # just the databases
+#   docker compose up --build         # everything
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: staffly
+      POSTGRES_PASSWORD: staffly
+      POSTGRES_DB: staffly
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U staffly"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  api:
+    build: ./api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://staffly:staffly@db:5432/staffly
+      REDIS_URL: redis://redis:6379/0
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  worker:
+    build: ./api
+    command: celery -A app.workers.celery_app worker --loglevel=info
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://staffly:staffly@db:5432/staffly
+      REDIS_URL: redis://redis:6379/0
+    depends_on: [db, redis]
+
+volumes:
+  pgdata:

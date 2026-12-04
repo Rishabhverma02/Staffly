@@ -1,0 +1,54 @@
+# Staffly
+
+An AI employee for small businesses that live on new leads. Staffly replies to every lead on
+WhatsApp, email and web chat in seconds, in English, Hindi or Hinglish. It qualifies leads, answers
+from the business's own documents and books visits. Risky actions go to a person for approval first.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
+
+## Project layout
+
+```
+web/      Next.js dashboard (runs on mock data for now)
+api/      FastAPI + LangGraph backend (skeleton)
+docs/     Architecture
+docker-compose.yml   Postgres (pgvector), Redis, API, worker
+```
+
+## Run the dashboard
+
+Requires Node.js 20+.
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:3000
+```
+
+## Run the backend
+
+Requires Python 3.12 via [uv](https://docs.astral.sh/uv/), and Docker for Postgres and Redis.
+
+```bash
+cp .env.example .env
+docker compose up -d db redis
+cd api
+uv sync
+uv run uvicorn app.main:app --reload   # http://localhost:8000/docs
+uv run pytest
+
+# background worker (on Windows add --pool=solo)
+uv run celery -A app.workers.celery_app worker --loglevel=info
+```
+
+## Stack
+
+Next.js · Tailwind · FastAPI · LangGraph · PostgreSQL + pgvector · Redis + Celery · Langfuse · Docker
+
+## Roadmap
+
+- Voice agents for phone calls
+- Marketplace of industry templates
+- Agents that negotiate with other agents (A2A)
+- Fine-tuned small models for Hinglish to cut cost
+- Prompts that improve from eval feedback

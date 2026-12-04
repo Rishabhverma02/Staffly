@@ -1,0 +1,114 @@
+﻿import { Calendar, CircleCheck, Mail, MessageCircle, Hash, Sheet } from "lucide-react";
+import type { Metadata } from "next";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { workspace } from "@/lib/mock-data";
+import { activeTemplate } from "@/lib/template";
+import { formatInr } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Settings" };
+
+const integrations = [
+  { name: "WhatsApp Business", detail: "+91 20â€¢â€¢â€¢â€¢ 4100 Â· Cloud API", Icon: MessageCircle, connected: true },
+  { name: "Gmail", detail: "sales@sharmarealty.example", Icon: Mail, connected: true },
+  { name: "Google Calendar", detail: "2 broker calendars", Icon: Calendar, connected: true },
+  { name: "Google Sheets (CRM)", detail: "Not connected", Icon: Sheet, connected: false },
+  { name: "Slack", detail: "Alerts to #leads", Icon: Hash, connected: false },
+];
+
+const guardrails = [
+  { label: "Monthly AI spend cap", value: formatInr(workspace.aiSpendCapInr, 0), hint: "The AI pauses and alerts you at the cap." },
+  { label: "Auto-approve discounts up to", value: "2%", hint: "Anything above goes to Approvals." },
+  { label: "Bookings outside working hours", value: "Need approval", hint: "Monâ€“Sat, 9 AM â€“ 7 PM" },
+  { label: "Prompt-injection protection", value: "On", hint: "Suspicious messages are blocked and logged." },
+  { label: "Mask phone numbers & emails", value: "On", hint: "PII is masked before any LLM call." },
+];
+
+function Row({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <div>
+        <p className="text-sm">{label}</p>
+        {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+      </div>
+      <span className="tabular text-sm font-medium">{value}</span>
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <>
+      <PageHeader title="Settings" description="Workspace, industry template, connected tools and safety limits." />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Workspace" />
+          <CardBody className="divide-y divide-border py-2">
+            <Row label="Business name" value={workspace.name} />
+            <Row label="Plan" value={workspace.plan} />
+            <Row label="Reply languages" value="English, Hindi, Hinglish" hint="The AI replies in the customer's language." />
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Industry template"
+            description="Sets qualification questions, pipeline stages and follow-up sequences."
+          />
+          <CardBody>
+            <div className="flex items-center justify-between rounded-lg border border-accent/40 bg-accent-soft/40 px-4 py-3">
+              <div>
+                <p className="text-sm font-medium">{activeTemplate.name}</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Asks: {activeTemplate.qualificationFields.map((f) => f.label.toLowerCase()).join(", ")}
+                </p>
+              </div>
+              <Badge tone="accent">Active</Badge>
+            </div>
+            <div className="mt-2 flex items-center justify-between rounded-lg border border-border px-4 py-3 opacity-70">
+              <div>
+                <p className="text-sm font-medium">Coaching & admissions</p>
+                <p className="mt-0.5 text-xs text-muted">Course, exam, batch timing, parent or student</p>
+              </div>
+              <Badge>Coming soon</Badge>
+            </div>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Channels & tools" description="What the AI can read from and act on." />
+          <ul className="divide-y divide-border px-5 py-2">
+            {integrations.map(({ name, detail, Icon, connected }) => (
+              <li key={name} className="flex items-center gap-3 py-3">
+                <Icon className="size-4 text-muted" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm">{name}</p>
+                  <p className="truncate text-xs text-muted">{detail}</p>
+                </div>
+                {connected ? (
+                  <Badge tone="good">
+                    <CircleCheck className="size-3" aria-hidden /> Connected
+                  </Badge>
+                ) : (
+                  <Button size="sm">Connect</Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card>
+          <CardHeader title="Guardrails" description="Limits the AI cannot cross on its own." />
+          <CardBody className="divide-y divide-border py-2">
+            {guardrails.map((g) => (
+              <Row key={g.label} {...g} />
+            ))}
+          </CardBody>
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,122 @@
+# Staffly architecture
+
+Staffly is an AI employee for small businesses that live on new leads. It replies to every lead on
+WhatsApp, email and web chat within seconds, in English, Hindi or Hinglish. It qualifies each lead,
+answers questions from the business's own documents, books visits or calls, and updates the CRM.
+Anything risky goes to a person for approval first.
+
+## System overview
+
+```
+ WhatsApp Cloud API   Gmail   Web chat   Lead sources (Meta Lead Ads, portal emails, forms)
+        │               │        │                 │
+        └───────────────┴────────┴─────────────────┘
+                              │  webhooks
+                              ▼
+                 ┌─────────────────────────┐        ┌──────────────────────┐
+                 │  FastAPI  (api/)        │◀──────▶│  Next.js dashboard   │
+                 │  • verify + store msg   │  REST  │  (web/)              │
+                 │  • REST for dashboard   │  + SSE │  inbox, leads,       │
+                 │  • auth (JWT), tenancy  │        │  approvals, traces…  │
+                 └───────────┬─────────────┘        └──────────────────────┘
+                             │ enqueue
+                             ▼
+                 ┌─────────────────────────┐
+                 │  Redis  (queue + cache) │
+                 └───────────┬─────────────┘
+                             ▼
+                 ┌─────────────────────────────────────────────────────┐
+                 │  Celery worker: LangGraph agent run                 │
+                 │                                                     │
+                 │  guardrails ─▶ router ─┬─▶ sales      ─┐            │
+                 │   (injection,          ├─▶ support    ─┼─▶ reply    │
+                 │    PII mask)           └─▶ scheduler  ─┘            │
+                 │                                                     │
+                 │  tools: calendar · CRM · WhatsApp/Gmail send ·      │
+                 │         knowledge search · approvals.create         │
+                 └───────┬───────────────────────────┬─────────────────┘
+                         ▼                           ▼
+        ┌──────────────────────────────┐   ┌──────────────────────┐
+        │ PostgreSQL + pgvector        │   │ Langfuse             │
+        │ tenants, leads, messages,    │   │ traces, cost,        │
+        │ approvals, documents, chunks │   │ latency, evals       │
+        │ + LangGraph checkpoints      │   └──────────────────────┘
+        └──────────────────────────────┘
+```
+
+## Repository layout
+
+| Path | What it holds |
+|---|---|
+| `web/` | Next.js 16 dashboard (App Router, Tailwind v4). Runs on mock data until the API is live. |
+| `web/src/lib/types.ts` | Frontend domain types. Kept in step with `api/app/schemas.py`. |
+| `web/src/lib/template.ts` | The active industry template on the frontend. |
+| `api/app/api/routes/` | HTTP endpoints: webhooks, leads, approvals, health. |
+| `api/app/agents/` | LangGraph state, nodes and graph wiring. |
+| `api/app/guardrails/` | Prompt-injection check, PII masking, approval policy. |
+| `api/app/templates/` | Industry templates (YAML): qualification fields, stages, scoring, approval policy, follow-ups. |
+| `api/app/db/` | SQLAlchemy models and session. |
+| `api/app/workers/` | Celery app and background tasks. |
+| `docker-compose.yml` | Postgres (pgvector), Redis, API, worker. |
+
+## How one message flows
+
+1. **Receive.** Meta calls `POST /webhooks/whatsapp`. The API checks the `X-Hub-Signature-256`
+   header, stores the message (deduplicated on the WhatsApp message id), queues a job and returns `200` at once.
+   Meta retries slow webhooks, so no LLM work happens in the request.
+2. **Load context.** The worker loads the tenant, its industry template, the lead's qualification
+   answers and the lead's long-term memory summary.
+3. **Guardrails.** Prompt-injection check, then PII masking before any text reaches an LLM.
+4. **Route.** The router classifies intent with a structured output: new enquiry, question,
+   booking or negotiation.
+5. **Act.** The chosen agent:
+   - **Sales** asks the next missing qualification question, scores the lead and moves its stage.
+   - **Support** searches the knowledge base (pgvector + rerank) and answers with citations.
+   - **Scheduler** checks the calendar, offers slots and books.
+6. **Approve if risky.** If an action breaks the template's approval policy (for example a discount above 2%),
+   the agent creates an approval and the run **pauses** at a LangGraph interrupt. The checkpoint
+   is stored in Postgres. When a person approves in the dashboard, the run resumes and carries out the exact
+   stored action. If they reject it, the agent sends a safe reply instead.
+7. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
+   and record the full trace in Langfuse.
+
+## Key design decisions
+
+- **Industry-agnostic core, industry templates at the edge.** Everything that changes per
+  industry is YAML in `api/app/templates/`: qualification fields, pipeline stages, lead scoring,
+  approval limits and follow-up timing. Adding an industry means adding a template, not changing code.
+  The launch industry is not final; real estate is the demo template.
+- **Webhook in, worker out.** The API never runs agents in the request. This keeps webhooks
+  fast and lets workers retry on LLM or tool failures.
+- **Multi-tenant from day one.** Every business-owned row has `tenant_id` and every query filters on it.
+  Phase 3 adds Postgres row-level security as a second guard. Each tenant has its own AI spend cap.
+- **Humans approve, agents propose.** Risky actions are stored as the exact tool call to run,
+  so what a person approves is exactly what runs.
+- **One database.** Postgres holds relational data, vectors (pgvector) and LangGraph checkpoints.
+  A separate vector database isn't needed at this scale.
+- **The LLM provider can be swapped.** It is chosen through `LLM_PROVIDER`/`LLM_MODEL`; a cheaper model can
+  handle routing and a stronger one replies.
+- **Measured, not guessed.** Every prompt change runs a fixed eval set in CI. The dashboard tracks
+  pass rate, cost per conversation and latency. Those numbers become the resume bullets.
+
+## Deliberately left out at first
+
+These are in the original plan but add little before there are real users. Each can be added later
+without a rewrite: Kafka (Redis is enough), A2A between agents (they share one graph), n8n,
+Prefect (Celery beat handles follow-ups), Ollama fallback, Razorpay billing (Phase 3).
+
+## Build phases
+
+| Phase | Scope |
+|---|---|
+| 0 (done) | Repo layout, dashboard UI on mock data, API skeleton, Docker Compose |
+| 1 | WhatsApp webhook end to end, one agent with RAG, calendar booking, real LLM calls |
+| 2 | Full multi-agent graph, lead memory, approvals with pause and resume, follow-ups |
+| 3 | Auth, tenancy, billing, CI/CD, deployment |
+| 4 | Evals in CI, Langfuse tracing, stronger guardrails, load test, pilot users |
+
+## Open decisions
+
+- LLM provider and models (routing model vs reply model), and the embedding model (sets `EMBEDDING_DIM`)
+- Hosting (AWS / GCP / a simpler PaaS for the first version)
+- The launch industry (real estate is leading; coaching admissions is the alternative)
