@@ -1,12 +1,21 @@
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# api/.env for local development, found wherever the command runs from.
+# In Docker and in production there is no file: variables come from the environment,
+# which always takes priority over the file.
+API_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+_PLACEHOLDER = "change-me"
 
 
 class Settings(BaseSettings):
     """All configuration comes from environment variables (see .env.example at the repo root)."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=API_ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     env: str = "development"
     database_url: str = "postgresql+asyncpg://staffly:staffly@localhost:5432/staffly"
@@ -14,17 +23,17 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000"]
 
     # Auth
-    jwt_secret: str = "change-me"
+    jwt_secret: str = _PLACEHOLDER
     jwt_expires_minutes: int = 60 * 24
 
-    # LLM: provider is not chosen yet; app/llm.py reads these.
+    # LLM: provider not chosen yet
     llm_provider: str = "anthropic"
     llm_model: str = ""
     llm_api_key: str = ""
     embedding_model: str = ""
 
     # WhatsApp Cloud API
-    whatsapp_verify_token: str = "change-me"
+    whatsapp_verify_token: str = _PLACEHOLDER
     whatsapp_access_token: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_app_secret: str = ""
@@ -33,6 +42,22 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
+
+    @property
+    def is_production(self) -> bool:
+        return self.env == "production"
+
+    @model_validator(mode="after")
+    def _no_placeholders_in_production(self) -> "Settings":
+        if self.is_production:
+            missing = [
+                name
+                for name in ("jwt_secret", "whatsapp_verify_token", "whatsapp_app_secret")
+                if getattr(self, name) in ("", _PLACEHOLDER)
+            ]
+            if missing:
+                raise ValueError(f"Set these before running in production: {', '.join(missing)}")
+        return self
 
 
 @lru_cache

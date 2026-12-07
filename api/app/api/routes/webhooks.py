@@ -28,9 +28,11 @@ async def verify_whatsapp(
 
 
 def _valid_signature(body: bytes, signature: str | None) -> bool:
-    secret = get_settings().whatsapp_app_secret
-    if not secret:  # local development without a Meta app
-        return True
+    settings = get_settings()
+    secret = settings.whatsapp_app_secret
+    if not secret:
+        # Only allowed locally, before a Meta app exists. Production refuses to start without it.
+        return not settings.is_production
     if not signature or not signature.startswith("sha256="):
         return False
     expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()

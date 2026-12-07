@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from app.schemas import Approval, ApprovalDecision
 
@@ -15,4 +15,4 @@ async def list_approvals(status: str = "pending") -> list[Approval]:
 async def decide(approval_id: str, decision: ApprovalDecision) -> Approval:
     # TODO(phase 2): record the decision, then resume the paused agent run
     # (LangGraph interrupt) so it carries out or cancels the proposed action.
-    raise NotImplementedError
+    raise HTTPException(status_code=501, detail="Not implemented yet")

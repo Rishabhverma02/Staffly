@@ -21,6 +21,7 @@ Requires Node.js 20+.
 
 ```bash
 cd web
+cp .env.example .env.local
 npm install
 npm run dev        # http://localhost:3000
 ```
@@ -30,9 +31,9 @@ npm run dev        # http://localhost:3000
 Requires Python 3.12 via [uv](https://docs.astral.sh/uv/), and Docker for Postgres and Redis.
 
 ```bash
-cp .env.example .env
 docker compose up -d db redis
 cd api
+cp .env.example .env
 uv sync
 uv run uvicorn app.main:app --reload   # http://localhost:8000/docs
 uv run pytest

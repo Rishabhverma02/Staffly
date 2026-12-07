@@ -1,0 +1,266 @@
+# Getting started
+
+How to set up Staffly on a new machine, run it day to day, test it, and fix common problems.
+The commands below are for **Windows PowerShell**. On macOS or Linux they are the same, except `copy`
+becomes `cp`.
+
+> **Current state:** the dashboard (`web/`) runs on sample data and does not call the API yet.
+> The backend (`api/`) runs on its own. Connecting the two is part of Phase 1.
+
+---
+
+## What runs where
+
+| Part | Folder | Runs with | Address |
+|---|---|---|---|
+| Dashboard | `web/` | Node.js (`npm run dev`) | http://localhost:3000 |
+| API | `api/` | Python via uv (`uvicorn`) | http://localhost:8000 (docs at `/docs`) |
+| Background worker | `api/` | Python via uv (`celery`) | none |
+| Database (Postgres + pgvector) | `docker-compose.yml` | Docker | `localhost:5432` |
+| Queue and cache (Redis) | `docker-compose.yml` | Docker | `localhost:6379` |
+
+---
+
+## 1. One-time setup
+
+### Install the tools
+
+| Tool | Why | Install | Check |
+|---|---|---|---|
+| Git | source control | https://git-scm.com | `git --version` |
+| Node.js 20+ | dashboard | https://nodejs.org | `node -v` |
+| uv | installs Python and backend packages | `winget install astral-sh.uv` | `uv --version` |
+| Docker Desktop | database and Redis | `winget install Docker.DockerDesktop` | `docker --version` |
+
+Docker Desktop on Windows needs **WSL2**. After installing Docker:
+
+1. Restart the computer.
+2. Run `wsl --update` to install the WSL2 Linux kernel. Click "Yes" if Windows asks for admin rights.
+3. Open Docker Desktop and wait until it shows **Engine running**.
+
+After installing anything, **close and reopen VS Code** (or your terminal) so it picks up the new commands.
+
+### Set up the project
+
+```powershell
+# 1. Backend: settings file, Python 3.12 and packages (into api/.venv)
+cd d:\rishi\Staffly\api
+copy .env.example .env
+uv python install 3.12
+uv sync
+
+# 2. Frontend: settings file and packages (into web/node_modules)
+cd ..\web
+copy .env.example .env.local
+npm install
+```
+
+---
+
+## 2. Start everything (every day)
+
+Use **three terminals** in VS Code (click **+** in the terminal panel to add one).
+
+### Step 1: database and Redis
+
+Open **Docker Desktop** first and wait for *Engine running*. Then:
+
+```powershell
+cd d:\rishi\Staffly
+docker compose up -d db redis
+```
+
+Check that both are up:
+
+```powershell
+docker compose ps
+```
+
+`staffly-db-1` should say `healthy` and `staffly-redis-1` should say `Up`.
+
+### Step 2: backend API (terminal 1)
+
+```powershell
+cd d:\rishi\Staffly\api
+uv run uvicorn app.main:app --reload
+```
+
+Ready when you see `Uvicorn running on http://127.0.0.1:8000`. `--reload` restarts it when you save a file.
+
+### Step 3: frontend dashboard (terminal 2)
+
+```powershell
+cd d:\rishi\Staffly\web
+npm run dev
+```
+
+Ready when you see `Local: http://localhost:3000`. Pages reload when you save a file.
+
+### Step 4 (optional): background worker (terminal 3)
+
+The worker runs AI replies and document processing. It isn't needed until Phase 1, but you can start it:
+
+```powershell
+cd d:\rishi\Staffly\api
+uv run celery -A app.workers.celery_app worker --pool=solo --loglevel=info
+```
+
+`--pool=solo` is required on Windows. Leave it out on macOS or Linux.
+
+---
+
+## 3. Check that it works
+
+### Backend
+
+Open **http://localhost:8000/docs**. It shows every endpoint, and you can call each one from the page:
+click an endpoint → **Try it out** → **Execute**.
+
+| Endpoint | Expected result |
+|---|---|
+| `GET /health` | `{"status": "ok"}` |
+| `GET /v1/leads` | `[]` (no data yet) |
+| `GET /webhooks/whatsapp` with `hub.mode=subscribe`, `hub.verify_token=change-me`, `hub.challenge=42` | `42` |
+
+### Frontend
+
+Open **http://localhost:3000** and try:
+
+- every page in the left sidebar
+- **Inbox:** open different conversations; filter by *Needs a person*
+- **Leads:** switch between *Pipeline* and *Table*
+- **Approvals:** Approve or Reject an item; it moves to *Recently decided*
+- **Overview:** hover over the line chart to see each day's number
+- the moon/sun icon at the top right switches dark mode
+
+### Database (optional)
+
+Open a SQL prompt inside the database container:
+
+```powershell
+docker compose exec db psql -U staffly -d staffly
+```
+
+Useful commands inside it: `\dt` (list tables), `select * from leads;`, `\q` (quit).
+The tables only exist after they have been created (see *Database tables* below).
+
+---
+
+## 4. Run the tests and checks
+
+| What | Folder | Command |
+|---|---|---|
+| Backend tests | `api/` | `uv run pytest -v` |
+| Backend lint | `api/` | `uv run ruff check .` |
+| Backend auto-format | `api/` | `uv run ruff format .` |
+| Frontend lint | `web/` | `npm run lint` |
+| Frontend type check + production build | `web/` | `npm run build` |
+
+Run these before every commit. They will also run in CI once GitHub Actions is set up (Phase 3).
+
+---
+
+## 5. Stop everything
+
+- In each terminal running a server: press **Ctrl + C**.
+- Stop the database and Redis (your data is kept):
+
+  ```powershell
+  cd d:\rishi\Staffly
+  docker compose down
+  ```
+
+- To **wipe all database data** and start fresh (this cannot be undone):
+
+  ```powershell
+  docker compose down -v
+  ```
+
+---
+
+## 6. Run the backend fully in Docker (optional)
+
+Instead of steps 2 and 4, you can run the API and worker as containers too:
+
+```powershell
+cd d:\rishi\Staffly
+docker compose up --build
+```
+
+This is closer to production, but slower to iterate on: code changes need a rebuild. For daily work,
+run the API with `uv` as in step 2.
+
+---
+
+## Environment variables
+
+Each app has its own settings file. Only the `.env.example` files are committed; the real files
+hold secrets and are ignored by git.
+
+| App | Local file | Template (committed) | Used by |
+|---|---|---|---|
+| Backend | `api/.env` | `api/.env.example` | the API, the worker and `docker compose` |
+| Frontend | `web/.env.local` | `web/.env.example` | Next.js (`npm run dev` / `npm run build`) |
+
+**Backend variables (`api/.env`):**
+
+| Variable | Needed for | When |
+|---|---|---|
+| `DATABASE_URL`, `REDIS_URL` | database and queue | already set for local Docker |
+| `CORS_ORIGINS` | which websites may call the API | already set for `localhost:3000` |
+| `JWT_SECRET` | login tokens | Phase 3; use a long random value in production |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `EMBEDDING_MODEL` | AI replies and document search | Phase 1 |
+| `WHATSAPP_*` | receiving and sending WhatsApp messages | Phase 1 (from your Meta developer app) |
+| `LANGFUSE_*` | agent traces | Phase 4 |
+
+**Frontend variables (`web/.env.local`):**
+
+| Variable | Needed for | When |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | where the dashboard calls the API | when the dashboard is connected to the API |
+
+Anything starting with `NEXT_PUBLIC_` is built into the page code and visible to anyone, so
+**never put a secret in `web/.env.local`**.
+
+After editing a settings file, restart that app (Ctrl + C, then start it again) so it reads the new values.
+
+**In production** there are no `.env` files. Set the same variables in your hosting platform or a
+secrets manager (for example AWS Secrets Manager or GCP Secret Manager). Real environment variables
+always take priority over the file. With `ENV=production`, the API refuses to start if
+`JWT_SECRET`, `WHATSAPP_VERIFY_TOKEN` or `WHATSAPP_APP_SECRET` is missing or still `change-me`.
+
+---
+
+## Database tables
+
+There are no migrations yet (Alembic comes in Phase 1). Until then, create the tables from the models with:
+
+```powershell
+cd d:\rishi\Staffly\api
+uv run python -m scripts.init_db
+```
+
+This is safe to run more than once; it only creates tables that don't exist yet.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `uv` / `docker` / `npm` *is not recognized* | Close and reopen VS Code so the terminal picks up newly installed tools. |
+| `Docker Desktop is unable to start` | Run `wsl --update`, then quit and reopen Docker Desktop. |
+| `error during connect` / `cannot find the file specified` when running `docker` | Docker Desktop isn't running. Open it and wait for *Engine running*. |
+| `port is already allocated` / `address already in use` | Something else uses that port. Stop the other program, or for 5432 check whether a local Postgres is installed and running. |
+| API error `connection refused` on port 5432 | The database isn't running: `docker compose up -d db redis`. |
+| `ModuleNotFoundError` in the backend | Run `uv sync` in `api/`, and run commands from inside `api/`. |
+| Frontend `Module not found` | Run `npm install` in `web/`. |
+| Celery worker hangs or errors on Windows | Add `--pool=solo`. |
+| Changes to `api/.env` or `web/.env.local` have no effect | Restart that app (Ctrl + C, then start it again). Check you edited the real file, not the `.env.example`. |
+
+---
+
+## Where to go next
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the system works and why it is built this way
+- [../README.md](../README.md): project overview

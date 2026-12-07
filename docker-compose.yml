@@ -21,7 +21,7 @@ services:
 
   api:
     build: ./api
-    env_file: .env
+    env_file: ./api/.env
     environment:
       DATABASE_URL: postgresql+asyncpg://staffly:staffly@db:5432/staffly
       REDIS_URL: redis://redis:6379/0
@@ -33,7 +33,7 @@ services:
   worker:
     build: ./api
     command: celery -A app.workers.celery_app worker --loglevel=info
-    env_file: .env
+    env_file: ./api/.env
     environment:
       DATABASE_URL: postgresql+asyncpg://staffly:staffly@db:5432/staffly
       REDIS_URL: redis://redis:6379/0

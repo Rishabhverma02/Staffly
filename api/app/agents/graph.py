@@ -1,12 +1,12 @@
 """The multi-agent workflow.
 
-    inbound message
-         │
-    guardrails ──blocked──▶ safe_reply ──▶ END
-         │
-       router ──┬─ new_enquiry / negotiate ──▶ sales ─────▶ END
-                ├─ question ─────────────────▶ support ───▶ END
-                └─ book_visit ───────────────▶ scheduler ─▶ END
+inbound message
+     │
+guardrails ──blocked──▶ safe_reply ──▶ END
+     │
+   router ──┬─ new_enquiry / negotiate ──▶ sales ─────▶ END
+            ├─ question ─────────────────▶ support ───▶ END
+            └─ book_visit ───────────────▶ scheduler ─▶ END
 """
 
 from langgraph.graph import END, START, StateGraph
