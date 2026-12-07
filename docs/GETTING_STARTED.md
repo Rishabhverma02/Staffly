@@ -131,6 +131,21 @@ click an endpoint → **Try it out** → **Execute**.
 header. The demo business from `scripts.seed` always has the ID `00000000-0000-4000-8000-000000000001`.
 This header only works in development; production refuses it.
 
+**Leads and conversations** (all need `X-Tenant-ID`; JSON fields are camelCase):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/leads?stage=&score=&q=&limit=&offset=` | list leads, newest activity first; `q` searches name, phone and email |
+| `POST /v1/leads` | add a lead (needs a phone or an email; `98765 43210` is stored as `+919876543210`) |
+| `GET` / `PATCH` / `DELETE /v1/leads/{id}` | one lead; `PATCH` merges `qualification`, and a `null` value removes that key |
+| `GET /v1/conversations?status=&channel=&leadId=` | the inbox, with each conversation's lead and last message |
+| `POST /v1/conversations` | start a conversation: `{"leadId": "...", "channel": "whatsapp"}` |
+| `GET` / `PATCH /v1/conversations/{id}` | one conversation with all its messages; `PATCH` changes status or language |
+| `POST /v1/conversations/{id}/messages` | reply as a person: `{"text": "..."}`; the AI pauses (`human_handling`) |
+
+Errors come back as `{"detail": "..."}`: `404` not found (including another business's data), `409` duplicate
+phone, `422` invalid input.
+
 ### Frontend
 
 Open **http://localhost:3000** and try:

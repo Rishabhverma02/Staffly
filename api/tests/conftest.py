@@ -15,6 +15,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.core.tenancy import TENANT_HEADER
 from app.db.models import Tenant
 from app.db.session import get_session
 from app.main import app
@@ -60,6 +61,24 @@ async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
             yield c
     finally:
         app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+async def tenant(make_tenant) -> Tenant:
+    """The business the test acts as."""
+    return await make_tenant(name="Home Business")
+
+
+@pytest.fixture
+def headers(tenant: Tenant) -> dict[str, str]:
+    """Request headers that act as `tenant`."""
+    return {TENANT_HEADER: str(tenant.id)}
+
+
+@pytest.fixture
+async def other_tenant(make_tenant) -> Tenant:
+    """A second business whose data must stay invisible to `tenant`."""
+    return await make_tenant(name="Other Business")
 
 
 @pytest.fixture
