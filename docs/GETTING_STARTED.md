@@ -49,7 +49,11 @@ copy .env.example .env
 uv python install 3.12
 uv sync
 
-# 2. Frontend: settings file and packages (into web/node_modules)
+# 2. Database: create the tables, then the demo business (Docker must be running; see section 2, step 1)
+uv run alembic upgrade head
+uv run python -m scripts.seed
+
+# 3. Frontend: settings file and packages (into web/node_modules)
 cd ..\web
 copy .env.example .env.local
 npm install
@@ -119,8 +123,13 @@ click an endpoint → **Try it out** → **Execute**.
 | Endpoint | Expected result |
 |---|---|
 | `GET /health` | `{"status": "ok"}` |
-| `GET /v1/leads` | `[]` (no data yet) |
+| `GET /v1/tenant` with `X-Tenant-ID` = `00000000-0000-4000-8000-000000000001` | the demo business, *Sharma Realty* |
+| `GET /v1/tenant` without `X-Tenant-ID` | `401` *Missing X-Tenant-ID header* |
 | `GET /webhooks/whatsapp` with `hub.mode=subscribe`, `hub.verify_token=change-me`, `hub.challenge=42` | `42` |
+
+**Which business?** Until login exists (Phase 3), API calls name the business in an `X-Tenant-ID`
+header. The demo business from `scripts.seed` always has the ID `00000000-0000-4000-8000-000000000001`.
+This header only works in development; production refuses it.
 
 ### Frontend
 
@@ -142,7 +151,7 @@ docker compose exec db psql -U staffly -d staffly
 ```
 
 Useful commands inside it: `\dt` (list tables), `select * from leads;`, `\q` (quit).
-The tables only exist after they have been created (see *Database tables* below).
+The tables only exist after migrations have run (see *Database tables* below).
 
 ---
 
@@ -233,14 +242,23 @@ always take priority over the file. With `ENV=production`, the API refuses to st
 
 ## Database tables
 
-There are no migrations yet (Alembic comes in Phase 1). Until then, create the tables from the models with:
+Tables are created and changed only through **Alembic migrations** (`api/migrations/versions/`).
+All commands run from `api/`:
 
-```powershell
-cd d:\rishi\Staffly\api
-uv run python -m scripts.init_db
-```
+| Task | Command |
+|---|---|
+| Bring the database up to date (run after every `git pull`) | `uv run alembic upgrade head` |
+| Load the demo business (safe to repeat) | `uv run python -m scripts.seed` |
+| See which migration the database is on | `uv run alembic current` |
+| After changing `app/db/models.py`: create a migration | `uv run alembic revision --autogenerate -m "what changed"` |
+| Check models and migrations match | `uv run alembic check` |
+| Undo the last migration | `uv run alembic downgrade -1` |
 
-This is safe to run more than once; it only creates tables that don't exist yet.
+Always open and read a generated migration before running it. Autogenerate can miss things,
+such as Postgres extensions or renamed columns (which it sees as drop + add, deleting the data).
+
+**Tests use their own databases** (`staffly_test` and `staffly_migrations_test`), created fresh on
+every `pytest` run, so they never touch your development data. Postgres must be running.
 
 ---
 

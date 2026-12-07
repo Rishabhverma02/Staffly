@@ -1,6 +1,7 @@
 """API schemas. These match the TypeScript types in web/src/lib/types.ts; keep the two in step."""
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel as _BaseModel
 from pydantic import ConfigDict
@@ -10,7 +11,17 @@ from pydantic.alias_generators import to_camel
 class BaseModel(_BaseModel):
     """Python uses snake_case; the JSON the frontend sees is camelCase."""
 
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, serialize_by_alias=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, serialize_by_alias=True, from_attributes=True
+    )
+
+
+class TenantOut(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    template_id: str
+    monthly_ai_cap_inr: int
 
 
 Channel = Literal["whatsapp", "email", "web"]

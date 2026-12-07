@@ -8,6 +8,10 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY app ./app
+# Migrations and scripts, so a deployment can run: alembic upgrade head
+COPY alembic.ini ./
+COPY migrations ./migrations
+COPY scripts ./scripts
 ENV PATH="/app/.venv/bin:$PATH"
 
 # Don't run as root.

@@ -1,0 +1,77 @@
+"""Shared test setup.
+
+Database tests use a separate database (staffly_test by default, or TEST_DATABASE_URL), built once per
+test run with the real Alembic migrations. Each test runs inside a transaction that is rolled back,
+so tests never see each other's data and never touch the development database.
+"""
+
+import os
+from collections.abc import AsyncIterator
+from uuid import uuid4
+
+import pytest
+from alembic import command
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.db.models import Tenant
+from app.db.session import get_session
+from app.main import app
+from tests.db_utils import alembic_config, database_url, recreate_database
+
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or database_url("staffly_test")
+
+
+@pytest.fixture(scope="session")
+def migrated_database() -> str:
+    """A fresh test database at the latest migration. Built once per test run."""
+    recreate_database(TEST_DATABASE_URL)
+    command.upgrade(alembic_config(TEST_DATABASE_URL), "head")
+    return TEST_DATABASE_URL
+
+
+@pytest.fixture
+async def db_session(migrated_database: str) -> AsyncIterator[AsyncSession]:
+    """A session whose changes are all rolled back after the test, even ones the code commits."""
+    engine = create_async_engine(migrated_database, poolclass=NullPool)
+    conn = await engine.connect()
+    outer = await conn.begin()
+    session = AsyncSession(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
+    try:
+        yield session
+    finally:
+        await session.close()
+        await outer.rollback()
+        await conn.close()
+        await engine.dispose()
+
+
+@pytest.fixture
+async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """HTTP client for the API, using the test session."""
+
+    async def _session() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    app.dependency_overrides[get_session] = _session
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            yield c
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+def make_tenant(db_session: AsyncSession):
+    """Create a business: `tenant = await make_tenant(name="Acme")`."""
+
+    async def _make(**overrides) -> Tenant:
+        suffix = uuid4().hex[:8]
+        values = {"name": f"Test Business {suffix}", "slug": f"test-{suffix}", "template_id": "real-estate"}
+        tenant = Tenant(**(values | overrides))
+        db_session.add(tenant)
+        await db_session.flush()
+        return tenant
+
+    return _make
