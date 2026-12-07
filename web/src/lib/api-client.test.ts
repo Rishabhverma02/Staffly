@@ -127,3 +127,19 @@ describe("nullIfNotFound", () => {
     expect(() => nullIfNotFound(new TypeError("bug"))).toThrow(TypeError);
   });
 });
+
+describe("tenant", () => {
+  it("reads the business and patches the persona", async () => {
+    const { fetch, api } = client(json({ name: "Rahul", gender: "male", tone: "friendly", emojis: true }));
+    await api.getTenant();
+    await api.updatePersona({ name: "Rahul", gender: "male" });
+    const calls = fetch.mock.calls.map((call) => {
+      const [url, init] = call as unknown as [string, RequestInit];
+      return [init.method, url, init.body];
+    });
+    expect(calls).toEqual([
+      ["GET", "http://api.test/v1/tenant", undefined],
+      ["PATCH", "http://api.test/v1/tenant/persona", JSON.stringify({ name: "Rahul", gender: "male" })],
+    ]);
+  });
+});

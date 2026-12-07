@@ -10,6 +10,7 @@ from functools import lru_cache
 from typing import Any
 
 from app.agents.graph import build_graph
+from app.agents.llm import Models, get_models
 from app.agents.state import ConversationState
 
 # What each node is, for the Traces page.
@@ -28,6 +29,7 @@ class GraphRun:
     steps: list[dict[str, Any]] = field(default_factory=list)
     total_ms: int = 0
     replied_by: str | None = None  # the node that wrote the reply
+    cost_inr: float = 0.0  # all LLM calls in this run
 
     @property
     def reply(self) -> str | None:
@@ -44,10 +46,17 @@ def describe(node: str, update: dict[str, Any]) -> tuple[str, str]:
         if update.get("blocked"):
             return "Looks like a prompt-injection attempt: blocked, handed to a person", "blocked"
         return "Input clean", "ok"
+    usage = update.get("usage") or {}
+    via = f" · {usage['detail']}" if usage.get("detail") else ""
     if node == "router":
-        return f"intent={update.get('intent', 'other')}", "ok"
+        return f"intent={update.get('intent', 'other')}{via}", "ok"
     reply = update.get("reply") or ""
-    return f"Reply drafted ({len(reply)} characters)", "ok"
+    parts = [f"Reply drafted ({len(reply)} characters)" if reply else "No reply written"]
+    if update.get("answers"):
+        parts.append("learned " + ", ".join(sorted(update["answers"])))
+    if update.get("handoff_reason"):
+        parts.append(f"asked for a person: {update['handoff_reason']}")
+    return "; ".join(parts) + via, "ok"
 
 
 class GraphFailed(Exception):
@@ -58,22 +67,33 @@ class GraphFailed(Exception):
         self.run = run
 
 
-async def run_graph(state: ConversationState) -> GraphRun:
+_DEFAULT = object()
+
+
+async def run_graph(state: ConversationState, models: Models | None | object = _DEFAULT) -> GraphRun:
+    """Run the graph. `models` defaults to the configured LLM (None: rule-based agents)."""
+    if models is _DEFAULT:
+        models = get_models()
     run = GraphRun(state=dict(state))
     started = last = time.perf_counter()
+    config = {"configurable": {"models": models}}
     try:
-        async for chunk in _graph().astream(state, stream_mode="updates"):
+        async for chunk in _graph().astream(state, config, stream_mode="updates"):
             for node, update in chunk.items():
                 now = time.perf_counter()
                 update = update or {}
                 detail, status = describe(node, update)
+                usage = update.get("usage") or {}
+                cost = float(usage.get("costInr") or 0.0)
+                run.cost_inr += cost
                 run.steps.append(
                     {
-                        "kind": _NODE_KIND.get(node, "agent"),
+                        "kind": "llm" if usage.get("model") else _NODE_KIND.get(node, "agent"),
                         "name": node,
                         "detail": detail,
                         "durationMs": round((now - last) * 1000),
                         "status": status,
+                        "costInr": round(cost, 4) if usage.get("model") else None,
                     }
                 )
                 run.state.update(update)

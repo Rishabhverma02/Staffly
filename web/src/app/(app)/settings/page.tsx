@@ -1,9 +1,16 @@
-﻿import { Calendar, CircleCheck, Mail, MessageCircle, Hash, Sheet } from "lucide-react";
+import { Calendar, CircleCheck, Mail, MessageCircle, Hash, Sheet } from "lucide-react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { PersonaForm } from "@/components/settings/persona-form";
+import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
+import { ApiError } from "@/lib/api-client";
 import { workspace } from "@/lib/mock-data";
 import { activeTemplate } from "@/lib/template";
 import { formatInr } from "@/lib/utils";
@@ -11,7 +18,7 @@ import { formatInr } from "@/lib/utils";
 export const metadata: Metadata = { title: "Settings" };
 
 const integrations = [
-  { name: "WhatsApp Business", detail: "+91 20â€¢â€¢â€¢â€¢ 4100 Â· Cloud API", Icon: MessageCircle, connected: true },
+  { name: "WhatsApp Business", detail: "+91 20•••• 4100 · Cloud API", Icon: MessageCircle, connected: true },
   { name: "Gmail", detail: "sales@sharmarealty.example", Icon: Mail, connected: true },
   { name: "Google Calendar", detail: "2 broker calendars", Icon: Calendar, connected: true },
   { name: "Google Sheets (CRM)", detail: "Not connected", Icon: Sheet, connected: false },
@@ -21,7 +28,7 @@ const integrations = [
 const guardrails = [
   { label: "Monthly AI spend cap", value: formatInr(workspace.aiSpendCapInr, 0), hint: "The AI pauses and alerts you at the cap." },
   { label: "Auto-approve discounts up to", value: "2%", hint: "Anything above goes to Approvals." },
-  { label: "Bookings outside working hours", value: "Need approval", hint: "Monâ€“Sat, 9 AM â€“ 7 PM" },
+  { label: "Bookings outside working hours", value: "Need approval", hint: "Mon–Sat, 9 AM – 7 PM" },
   { label: "Prompt-injection protection", value: "On", hint: "Suspicious messages are blocked and logged." },
   { label: "Mask phone numbers & emails", value: "On", hint: "PII is masked before any LLM call." },
 ];
@@ -38,12 +45,31 @@ function Row({ label, value, hint }: { label: string; value: string; hint?: stri
   );
 }
 
+async function AssistantSettings() {
+  await connection();
+  const tenant = await loadOrError(() => api.getTenant());
+  if (tenant instanceof ApiError) return <ApiErrorNotice error={tenant} what="the AI assistant settings" />;
+  return <PersonaForm persona={tenant.persona} business={tenant.name} />;
+}
+
 export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" description="Workspace, industry template, connected tools and safety limits." />
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="lg:col-span-2">
+          <CardHeader
+            title="AI assistant"
+            description="Who your customers chat with on WhatsApp. It writes like a member of your sales team."
+          />
+          <CardBody>
+            <Suspense fallback={<Skeleton className="h-48" />}>
+              <AssistantSettings />
+            </Suspense>
+          </CardBody>
+        </Card>
+
         <Card>
           <CardHeader title="Workspace" />
           <CardBody className="divide-y divide-border py-2">

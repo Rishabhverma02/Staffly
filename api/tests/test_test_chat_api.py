@@ -2,6 +2,8 @@
 
 from uuid import uuid4
 
+import pytest
+
 from app.db.models import Conversation, Lead
 
 
@@ -136,3 +138,32 @@ async def test_inbox_messages_link_to_their_trace(client, headers):
     detail = (await client.get(f"/v1/conversations/{convo['id']}", headers=headers)).json()
     assert detail["messages"][1]["traceId"] == body["trace"]["id"]
     assert detail["messages"][0]["traceId"] is None
+
+
+async def test_the_persona_has_defaults_and_can_be_changed(client, headers):
+    r = await client.get("/v1/tenant", headers=headers)
+    assert r.json()["persona"] == {"name": "Priya", "gender": "female", "tone": "friendly", "emojis": True}
+
+    r = await client.patch(
+        "/v1/tenant/persona", headers=headers, json={"name": "  Rahul  ", "gender": "male"}
+    )
+    assert r.status_code == 200
+    assert r.json() == {"name": "Rahul", "gender": "male", "tone": "friendly", "emojis": True}
+
+    r = await client.patch("/v1/tenant/persona", headers=headers, json={"emojis": False})
+    assert r.json()["name"] == "Rahul"  # other fields stay
+    assert (await client.get("/v1/tenant", headers=headers)).json()["persona"]["emojis"] is False
+
+
+@pytest.mark.parametrize("body", [{"name": ""}, {"name": "x" * 41}, {"gender": "robot"}, {"tone": "rude"}])
+async def test_a_bad_persona_is_refused(client, headers, body):
+    r = await client.patch("/v1/tenant/persona", headers=headers, json=body)
+    assert r.status_code == 422
+
+
+async def test_each_business_has_its_own_persona(client, headers, other_tenant):
+    from app.core.tenancy import TENANT_HEADER
+
+    await client.patch("/v1/tenant/persona", headers=headers, json={"name": "Rahul"})
+    other = await client.get("/v1/tenant", headers={TENANT_HEADER: str(other_tenant.id)})
+    assert other.json()["persona"]["name"] == "Priya"

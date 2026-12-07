@@ -18,8 +18,9 @@ from sqlalchemy import select
 
 from app.agents.language import detect_language
 from app.agents.runner import GraphFailed, GraphRun, run_graph
+from app.core.templates import get_template
 from app.core.tenancy import TenantScope
-from app.db.models import AgentRun, Conversation, Lead, Message
+from app.db.models import AgentRun, Conversation, Lead, Message, Tenant
 from app.guardrails.pii import mask_pii
 from app.services.conversations import add_message
 
@@ -30,6 +31,9 @@ _ROLE_FOR_AGENTS = {"customer": "user", "agent": "assistant", "human": "assistan
 
 BLOCKED_NOTE = "This message looked unsafe, so the AI stopped and handed the chat to a person."
 ERROR_NOTE = "The AI couldn't reply to this message. Please take over."
+HANDOFF_NOTE = "The AI handed this chat to a person: {reason}"
+NO_REPLY_NOTE = "The AI didn't reply ({reason}). Please take over."
+_SCORES = {"hot", "warm", "cold"}
 
 
 @dataclass
@@ -79,12 +83,17 @@ async def run_agents(
         return run, None
 
     lead = await scope.get(Lead, convo.lead_id)
+    tenant = await scope.session.get(Tenant, scope.tenant_id)
     try:
         result = await run_graph(
             {
                 "tenant_id": str(scope.tenant_id),
                 "lead_id": str(convo.lead_id),
-                "language": convo.language or "en",
+                "business_name": tenant.name if tenant else "the business",
+                "persona": dict(tenant.persona or {}) if tenant else {},
+                "customer_name": _first_name(lead),
+                "template_id": tenant.template_id if tenant else "real-estate",
+                "language": detect_language(inbound.text),  # reply in the language of this message
                 "messages": await _history(scope, convo),
                 "qualification": dict(lead.qualification) if lead else {},
             }
@@ -107,12 +116,41 @@ async def run_agents(
             scope, convo, role="agent", agent=agent, text=result.reply, trace_id=str(run.id)
         )
         run.reply_message_id = reply.id
+    if lead is not None and tenant is not None:
+        _update_lead(lead, result.state, tenant.template_id)
     if result.blocked:
         run.status = "blocked"
         convo.status = "needs_human"
         await add_message(scope, convo, role="system", text=BLOCKED_NOTE)
+    elif reply is None:  # nothing was written for the customer: never send a stand-in, call a person
+        reason = result.state.get("handoff_reason") or "no reply was written"
+        run.status, run.error = "error", reason
+        convo.status = "needs_human"
+        await add_message(scope, convo, role="system", text=NO_REPLY_NOTE.format(reason=reason))
+    elif reason := result.state.get("handoff_reason"):
+        convo.status = "needs_human"
+        await add_message(scope, convo, role="system", text=HANDOFF_NOTE.format(reason=reason))
     await scope.session.flush()
     return run, reply
+
+
+def _first_name(lead: Lead | None) -> str | None:
+    """The name the AI may call the customer by. Test chats use a placeholder name, so none there."""
+    if lead is None or lead.is_test or not lead.name:
+        return None
+    return lead.name.split()[0][:40]
+
+
+def _update_lead(lead: Lead, state: dict, template_id: str) -> None:
+    """Save what the AI learned: qualification answers, the score, and the stage once qualified."""
+    if answers := state.get("answers"):
+        lead.qualification = {**(lead.qualification or {}), **answers}  # a new dict, so the change is saved
+    if state.get("score") in _SCORES:
+        lead.score = state["score"]
+    template = get_template(template_id)
+    known = lead.qualification or {}
+    if lead.stage == "new" and template.qualified_when and all(known.get(k) for k in template.qualified_when):
+        lead.stage = "qualified"
 
 
 async def _history(scope: TenantScope, convo: Conversation) -> list[dict[str, str]]:
@@ -131,6 +169,7 @@ def _fill(run: AgentRun, result: GraphRun) -> None:
     run.total_ms = result.total_ms
     run.intent = result.state.get("intent")
     run.agent = result.replied_by
+    run.cost_inr = round(result.cost_inr, 4)
 
 
 def _step(name: str, detail: str) -> dict:

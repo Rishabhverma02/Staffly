@@ -26,10 +26,22 @@ class Settings(BaseSettings):
     jwt_secret: str = _PLACEHOLDER
     jwt_expires_minutes: int = 60 * 24
 
-    # LLM: provider not chosen yet
-    llm_provider: str = "anthropic"
-    llm_model: str = ""
+    # LLM. Any provider can be chosen here; the agents don't know which one they talk to.
+    #   google_genai: Gemini (free tier with a Google AI Studio key)
+    #   openai: OpenAI, or any OpenAI-compatible API with LLM_BASE_URL (Groq, OpenRouter, Ollama…)
+    #   anthropic: Claude
+    #   none: no LLM; simple rule-based replies (also used when no key or model is set)
+    llm_provider: str = "none"
+    llm_model: str = ""  # writes the replies
+    llm_fast_model: str = ""  # routes messages; empty = same as llm_model
+    llm_fallback_model: str = ""  # tried when a model fails (busy, rate-limited); same provider
     llm_api_key: str = ""
+    llm_base_url: str = ""  # only for OpenAI-compatible APIs
+    llm_timeout_seconds: float = 30.0
+    llm_max_retries: int = 2  # retries with backoff, e.g. on a rate limit
+    # Price per million tokens in rupees, for the cost shown in traces. 0 on a free tier.
+    llm_input_inr_per_million: float = 0.0
+    llm_output_inr_per_million: float = 0.0
     embedding_model: str = ""
 
     # WhatsApp Cloud API

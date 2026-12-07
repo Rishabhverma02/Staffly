@@ -49,6 +49,8 @@ class Tenant(TimestampMixin, Base):
     whatsapp_phone_number_id: Mapped[str | None] = mapped_column(String(50), unique=True)
     monthly_ai_cap_inr: Mapped[int] = mapped_column(default=6000)
     is_active: Mapped[bool] = mapped_column(default=True)
+    # How the AI assistant presents itself: name, gender, tone, emojis. Empty = defaults (schemas/tenant.py).
+    persona: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class User(TimestampMixin, Base):

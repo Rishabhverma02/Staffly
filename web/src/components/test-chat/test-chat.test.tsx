@@ -124,3 +124,17 @@ describe("TestChatComposer", () => {
     expect(actions.sendTestMessageAction).not.toHaveBeenCalled();
   });
 });
+
+describe("Learned", () => {
+  it("shows the answers, stage and score the AI saved", async () => {
+    const { Learned } = await import("./test-chat-view");
+    const { makeLead } = await import("@/test/fixtures");
+    render(<Learned lead={makeLead({ stage: "qualified", score: "hot", qualification: { budget: "1.2 Cr", location: "Baner" } })} />);
+    const panel = screen.getByRole("region", { name: "What the AI learned" });
+    expect(within(panel).getByText("1.2 Cr")).toBeInTheDocument();
+    expect(within(panel).getByText("Baner")).toBeInTheDocument();
+    expect(within(panel).getAllByText("Not yet")).toHaveLength(3); // configuration, timeline, purpose
+    expect(within(panel).getByText("Qualified")).toBeInTheDocument();
+    expect(within(panel).getByText("Hot")).toBeInTheDocument();
+  });
+});

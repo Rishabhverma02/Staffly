@@ -16,6 +16,8 @@ import type {
   Message,
   OverviewStats,
   Page,
+  Persona,
+  Tenant,
   TestChatReply,
 } from "./types";
 
@@ -110,6 +112,9 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
       request<Conversation>("PATCH", `/v1/conversations/${encodeURIComponent(id)}`, { body }),
     sendReply: (id: string, text: string) =>
       request<Message>("POST", `/v1/conversations/${encodeURIComponent(id)}/messages`, { body: { text } }),
+
+    getTenant: () => request<Tenant>("GET", "/v1/tenant"),
+    updatePersona: (body: Partial<Persona>) => request<Persona>("PATCH", "/v1/tenant/persona", { body }),
 
     overviewStats: () => request<OverviewStats>("GET", "/v1/stats/overview"),
 

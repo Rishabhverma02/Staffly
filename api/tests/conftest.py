@@ -9,6 +9,10 @@ import os
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
+# Tests never call a real LLM, even when api/.env has a key: environment variables beat the file.
+# Tests that need a model pass a fake one (tests/fakes.py).
+os.environ["LLM_PROVIDER"] = "none"
+
 import pytest
 from alembic import command
 from httpx import ASGITransport, AsyncClient
@@ -22,6 +26,15 @@ from app.main import app
 from tests.db_utils import alembic_config, database_url, recreate_database
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or database_url("staffly_test")
+
+
+@pytest.fixture(autouse=True)
+def stand_in_llm(monkeypatch):
+    """Agents need a model to reply. Tests get a keyword-routing fake unless they bring their own."""
+    from app.agents import runner
+    from tests.fakes import rules_models
+
+    monkeypatch.setattr(runner, "get_models", rules_models)
 
 
 @pytest.fixture(scope="session")

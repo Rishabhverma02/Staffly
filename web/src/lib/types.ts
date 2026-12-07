@@ -91,6 +91,28 @@ export interface ConversationDetail extends Conversation {
   messages: Message[];
 }
 
+// ---- API: the business and its AI assistant ---------------------------------------------------------
+
+export type PersonaGender = "female" | "male";
+export type PersonaTone = "friendly" | "professional";
+
+/** How the AI assistant presents itself to customers. */
+export interface Persona {
+  name: string;
+  gender: PersonaGender; // Hindi verbs agree with it: "karti hoon" / "karta hoon"
+  tone: PersonaTone;
+  emojis: boolean;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+  templateId: string;
+  monthlyAiCapInr: number;
+  persona: Persona;
+}
+
 // ---- API: stats ------------------------------------------------------------------------------------
 
 export interface OverviewStats {

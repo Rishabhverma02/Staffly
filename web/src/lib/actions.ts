@@ -7,7 +7,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "./api";
 import { ApiError } from "./api-client";
-import type { ConversationStatus, LeadScore, LeadStage } from "./types";
+import type { ConversationStatus, LeadScore, LeadStage, PersonaGender, PersonaTone } from "./types";
 
 export type ActionResult = { ok: true; error?: undefined } | { ok: false; error: string };
 
@@ -73,6 +73,20 @@ export async function setConversationStatusAction(
 ): Promise<ActionResult> {
   if (!oneOf(status, STATUSES)) return { ok: false, error: "Unknown status." };
   return run(() => api.updateConversation(conversationId, { status }));
+}
+
+// ---- AI assistant --------------------------------------------------------------------------------
+
+const GENDERS: PersonaGender[] = ["female", "male"];
+const TONES: PersonaTone[] = ["friendly", "professional"];
+
+export async function updatePersonaAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const name = text(form, "name");
+  if (!name) return { ok: false, error: "Give the assistant a name." };
+  const gender = oneOf(form.get("gender"), GENDERS);
+  const tone = oneOf(form.get("tone"), TONES);
+  if (!gender || !tone) return { ok: false, error: "Choose a gender and a tone." };
+  return run(() => api.updatePersona({ name, gender, tone, emojis: form.get("emojis") === "on" }));
 }
 
 // ---- Test chat -----------------------------------------------------------------------------------

@@ -15,7 +15,7 @@ from app.schemas.conversations import (
 )
 from app.schemas.leads import LeadCreate, LeadOut, LeadScore, LeadStage, LeadUpdate, normalize_phone
 from app.schemas.stats import DailyCount, FunnelStep, OverviewStats
-from app.schemas.tenant import TenantOut
+from app.schemas.tenant import Persona, PersonaUpdate, TenantOut
 from app.schemas.traces import AgentRunOut, RunStatus, TestChatReply, TraceStep
 
 __all__ = [
@@ -44,6 +44,8 @@ __all__ = [
     "MessageRole",
     "OverviewStats",
     "Page",
+    "Persona",
+    "PersonaUpdate",
     "RunStatus",
     "TenantOut",
     "TestChatReply",

@@ -103,8 +103,25 @@ message is blocked or a run fails, the conversation goes to a person; the custom
   so what a person approves is exactly what runs.
 - **One database.** Postgres holds relational data, vectors (pgvector) and LangGraph checkpoints.
   A separate vector database isn't needed at this scale.
-- **The LLM provider can be swapped.** It is chosen through `LLM_PROVIDER`/`LLM_MODEL`; a cheaper model can
-  handle routing and a stronger one replies.
+- **The LLM provider can be swapped.** `app/agents/llm.py` is the only code that knows the provider
+  (Gemini, OpenAI or any OpenAI-compatible API, Claude), chosen with `LLM_PROVIDER`/`LLM_MODEL`. Agents
+  ask for typed answers (Pydantic models via structured output), never free text to parse. A fast model
+  routes (`LLM_FAST_MODEL`), the main one replies, and `LLM_FALLBACK_MODEL` answers when a model is busy.
+  Development starts on the free Gemini tier; paid models are a settings change.
+- **Two LLM calls per message.** Route, then reply. The reply call also returns what the customer told
+  us (qualification answers), a lead score and whether a person should take over, so no extra calls
+  are needed. Answers are kept only if the customer actually said them (models sometimes "learn" from
+  their own questions), and only for the industry template's questions.
+- **Human voice, honest identity.** Each business sets a persona (name, gender for Hindi grammar, tone,
+  emojis; `tenants.persona`). The assistant writes like a member of the sales team and never volunteers
+  that it's an AI, but if a customer sincerely asks, it says it's the business's assistant and offers a
+  person. Deceiving customers would break trust and WhatsApp's business rules.
+- **Every customer message is written by the LLM.** No pre-written replies, ever. When no reply can be
+  written, nothing is sent and a person takes over with a note saying why. A blocked message gets a
+  model-written "a colleague will message you" reply, generated without showing the model that message.
+- **No invented facts.** Until the knowledge base (checkpoint 6) and calendar (checkpoint 7) exist, the
+  prompts forbid stating availability, prices or dates and confirming visits or discounts: the AI says
+  the team will confirm. A discount request hands the chat to a person.
 - **Measured, not guessed.** Every prompt change runs a fixed eval set in CI. The dashboard tracks
   pass rate, cost per conversation and latency. Those numbers become the resume bullets.
 
@@ -126,6 +143,6 @@ Prefect (Celery beat handles follow-ups), Ollama fallback, Razorpay billing (Pha
 
 ## Open decisions
 
-- LLM provider and models (routing model vs reply model), and the embedding model (sets `EMBEDDING_DIM`)
+- Paid LLM models for production (development uses the free Gemini tier), and the embedding model (sets `EMBEDDING_DIM`)
 - Hosting (AWS / GCP / a simpler PaaS for the first version)
 - The launch industry (real estate is leading; coaching admissions is the alternative)

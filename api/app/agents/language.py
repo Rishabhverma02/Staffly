@@ -17,6 +17,8 @@ _HINGLISH = frozenset(
     mujhe mera meri mere aap aapka aapki apna hum humko tum tumhara yeh ye woh wo kuch bahut bhi
     acha accha theek thik ji haan han bhai sahab dekh dekhna dekhte chahiye chahta chahte karna karein
     kar raha rahe rahi wala wale wali lena liye mein mai abhi kal aaj jaldi paisa lakh crore wale
+    tak ka ki ke se ko aur sakte sakta sakti milega milegi hoga hogi dijiye batao bataiye chalega lekin
+    sirf wahan yahan koi kaun kisi matlab samjha samjhi samjhe samajh
     """.split()
 )
 

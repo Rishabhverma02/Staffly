@@ -20,8 +20,13 @@ qualification_fields:
     label: Purpose
     question_hinglish: "Khud rehne ke liye ya investment ke liye?"
 
+# Once these answers are known, a new lead moves to the "qualified" stage.
+qualified_when: [budget, location]
+
 stages: [new, qualified, visit_booked, negotiation, won, lost]
 booking_noun: site visit
+offering: property
+assistant_title: property consultant  # the role the AI assistant plays
 
 scoring:
   hot: "budget, location and timeline within 3 months are all known"

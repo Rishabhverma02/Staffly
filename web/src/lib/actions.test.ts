@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   startTestChat: vi.fn(),
   sendTestMessage: vi.fn(),
   deleteTestChat: vi.fn(),
+  updatePersona: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 // Next's redirect() navigates by throwing; the fake throws too, so code after it can't run.
@@ -30,6 +31,7 @@ const {
   setConversationStatusAction,
   startTestChatAction,
   updateLeadStageAction,
+  updatePersonaAction,
 } = await import("./actions");
 
 function form(values: Record<string, string>) {
@@ -47,7 +49,13 @@ describe("createLeadAction", () => {
     api.createLead.mockResolvedValue({ id: "l1" });
     const result = await createLeadAction(
       null,
-      form({ name: " Rohan ", phone: "98765 43210", email: "", source: "Referral", score: "hot" }),
+      form({
+        name: " Rohan ",
+        phone: "98765 43210",
+        email: "",
+        source: "Referral",
+        score: "hot",
+      }),
     );
     expect(result).toEqual({ ok: true });
     expect(api.createLead).toHaveBeenCalledWith({
@@ -61,11 +69,15 @@ describe("createLeadAction", () => {
   });
 
   it("checks required fields before calling the API", async () => {
-    expect(await createLeadAction(null, form({ phone: "9876543210" }))).toEqual({
-      ok: false,
-      error: "Choose where the lead came from.",
-    });
-    expect(await createLeadAction(null, form({ source: "Referral", name: "X" }))).toEqual({
+    expect(await createLeadAction(null, form({ phone: "9876543210" }))).toEqual(
+      {
+        ok: false,
+        error: "Choose where the lead came from.",
+      },
+    );
+    expect(
+      await createLeadAction(null, form({ source: "Referral", name: "X" })),
+    ).toEqual({
       ok: false,
       error: "Enter a phone number or an email.",
     });
@@ -74,20 +86,33 @@ describe("createLeadAction", () => {
 
   it("ignores an unknown score instead of sending it", async () => {
     api.createLead.mockResolvedValue({});
-    await createLeadAction(null, form({ phone: "9876543210", source: "Referral", score: "lukewarm" }));
+    await createLeadAction(
+      null,
+      form({ phone: "9876543210", source: "Referral", score: "lukewarm" }),
+    );
     expect(api.createLead.mock.calls[0][0].score).toBeUndefined();
   });
 
   it("returns the API's message and does not refresh when the API refuses", async () => {
-    api.createLead.mockRejectedValue(new ApiError(409, "A lead with this phone number already exists"));
-    const result = await createLeadAction(null, form({ phone: "9876543210", source: "Referral" }));
-    expect(result).toEqual({ ok: false, error: "A lead with this phone number already exists" });
+    api.createLead.mockRejectedValue(
+      new ApiError(409, "A lead with this phone number already exists"),
+    );
+    const result = await createLeadAction(
+      null,
+      form({ phone: "9876543210", source: "Referral" }),
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: "A lead with this phone number already exists",
+    });
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it("lets unexpected errors through to the error page", async () => {
     api.createLead.mockRejectedValue(new Error("bug"));
-    await expect(createLeadAction(null, form({ phone: "9876543210", source: "Referral" }))).rejects.toThrow("bug");
+    await expect(
+      createLeadAction(null, form({ phone: "9876543210", source: "Referral" })),
+    ).rejects.toThrow("bug");
   });
 });
 
@@ -99,53 +124,114 @@ describe("other actions", () => {
   });
 
   it("refuses an unknown stage or status (actions are public endpoints)", async () => {
-    expect(await updateLeadStageAction("l1", "maybe" as never)).toMatchObject({ ok: false });
-    expect(await setConversationStatusAction("c1", "sleeping" as never)).toMatchObject({ ok: false });
+    expect(await updateLeadStageAction("l1", "maybe" as never)).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await setConversationStatusAction("c1", "sleeping" as never),
+    ).toMatchObject({ ok: false });
     expect(api.updateLead).not.toHaveBeenCalled();
     expect(api.updateConversation).not.toHaveBeenCalled();
   });
 
   it("sends a reply, but not an empty one", async () => {
     api.sendReply.mockResolvedValue({});
-    expect(await sendReplyAction("c1", null, form({ text: "   " }))).toMatchObject({ ok: false });
-    expect(await sendReplyAction("c1", null, form({ text: " Calling you now " }))).toEqual({ ok: true });
+    expect(
+      await sendReplyAction("c1", null, form({ text: "   " })),
+    ).toMatchObject({ ok: false });
+    expect(
+      await sendReplyAction("c1", null, form({ text: " Calling you now " })),
+    ).toEqual({ ok: true });
     expect(api.sendReply).toHaveBeenCalledWith("c1", "Calling you now");
   });
 
   it("changes a conversation's status", async () => {
     api.updateConversation.mockResolvedValue({});
-    expect(await setConversationStatusAction("c1", "human_handling")).toEqual({ ok: true });
-    expect(api.updateConversation).toHaveBeenCalledWith("c1", { status: "human_handling" });
+    expect(await setConversationStatusAction("c1", "human_handling")).toEqual({
+      ok: true,
+    });
+    expect(api.updateConversation).toHaveBeenCalledWith("c1", {
+      status: "human_handling",
+    });
   });
 });
 
 describe("test chat actions", () => {
   it("starts a test chat and opens it", async () => {
     api.startTestChat.mockResolvedValue({ id: "c 9" });
-    await expect(startTestChatAction()).rejects.toThrow("redirect:/test-chat?c=c%209");
+    await expect(startTestChatAction()).rejects.toThrow(
+      "redirect:/test-chat?c=c%209",
+    );
   });
 
   it("shows the API's message instead of opening a chat when starting fails", async () => {
     api.startTestChat.mockRejectedValue(new ApiError(503, "Database is down"));
-    expect(await startTestChatAction()).toEqual({ ok: false, error: "Database is down" });
+    expect(await startTestChatAction()).toEqual({
+      ok: false,
+      error: "Database is down",
+    });
     expect(redirect).not.toHaveBeenCalled();
   });
 
   it("sends a test message, but not an empty one", async () => {
     api.sendTestMessage.mockResolvedValue({});
-    expect(await sendTestMessageAction("c1", null, form({ text: "  " }))).toMatchObject({ ok: false });
+    expect(
+      await sendTestMessageAction("c1", null, form({ text: "  " })),
+    ).toMatchObject({ ok: false });
     expect(api.sendTestMessage).not.toHaveBeenCalled();
-    expect(await sendTestMessageAction("c1", null, form({ text: " Price? " }))).toEqual({ ok: true });
+    expect(
+      await sendTestMessageAction("c1", null, form({ text: " Price? " })),
+    ).toEqual({ ok: true });
     expect(api.sendTestMessage).toHaveBeenCalledWith("c1", "Price?");
     expect(refresh).toHaveBeenCalled();
   });
 
   it("deletes a test chat and goes back to the list", async () => {
     api.deleteTestChat.mockResolvedValue(undefined);
-    await expect(deleteTestChatAction("c1")).rejects.toThrow("redirect:/test-chat");
+    await expect(deleteTestChatAction("c1")).rejects.toThrow(
+      "redirect:/test-chat",
+    );
     expect(api.deleteTestChat).toHaveBeenCalledWith("c1");
 
-    api.deleteTestChat.mockRejectedValue(new ApiError(404, "Test chat not found"));
-    expect(await deleteTestChatAction("c1")).toEqual({ ok: false, error: "Test chat not found" });
+    api.deleteTestChat.mockRejectedValue(
+      new ApiError(404, "Test chat not found"),
+    );
+    expect(await deleteTestChatAction("c1")).toEqual({
+      ok: false,
+      error: "Test chat not found",
+    });
+  });
+});
+
+describe("updatePersonaAction", () => {
+  it("saves a trimmed name, the choices and the emoji checkbox", async () => {
+    api.updatePersona.mockResolvedValue({});
+    const result = await updatePersonaAction(
+      null,
+      form({ name: " Neha ", gender: "female", tone: "professional" }),
+    );
+    expect(result).toEqual({ ok: true });
+    expect(api.updatePersona).toHaveBeenCalledWith({
+      name: "Neha",
+      gender: "female",
+      tone: "professional",
+      emojis: false,
+    });
+  });
+
+  it("refuses a missing name or an unknown choice without calling the API", async () => {
+    expect(
+      await updatePersonaAction(
+        null,
+        form({ name: " ", gender: "female", tone: "friendly" }),
+      ),
+    ).toMatchObject({ ok: false });
+    expect(
+      await updatePersonaAction(
+        null,
+        form({ name: "Neha", gender: "robot", tone: "friendly" }),
+      ),
+    ).toMatchObject({ ok: false });
+    expect(api.updatePersona).not.toHaveBeenCalled();
   });
 });

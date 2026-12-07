@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph.message import add_messages
 
@@ -10,6 +10,10 @@ class ConversationState(TypedDict, total=False):
 
     tenant_id: str
     lead_id: str
+    business_name: str
+    persona: dict[str, Any]  # how the assistant presents itself (schemas/tenant.py Persona)
+    customer_name: str | None  # the lead's name, if known
+    template_id: str  # the business's industry template, e.g. "real-estate"
     language: str  # "en" | "hi" | "hinglish"
     messages: Annotated[list, add_messages]
     intent: Intent
@@ -17,3 +21,8 @@ class ConversationState(TypedDict, total=False):
     qualification: dict[str, str]  # answers so far, keys from the industry template
     pending_approval_id: str | None
     reply: str
+    # What the replying agent learned. The pipeline saves these to the lead.
+    answers: dict[str, str]
+    score: str | None
+    handoff_reason: str | None  # the AI wants a person to take over
+    usage: dict[str, Any] | None  # the node's LLM call: model, tokens, cost (for the trace)

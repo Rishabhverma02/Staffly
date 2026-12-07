@@ -5,6 +5,7 @@ import pytest
 from app.agents import runner
 from app.agents.language import detect_language
 from app.agents.runner import GraphFailed, describe, run_graph
+from tests.fakes import TEST_REPLY
 
 
 @pytest.mark.parametrize(
@@ -28,7 +29,7 @@ def test_one_hindi_word_in_a_long_english_message_is_still_english():
 
 
 def chat(text):
-    return {"messages": [{"role": "user", "content": text}], "language": "en"}
+    return {"messages": [{"role": "user", "content": text}], "language": "en", "template_id": "real-estate"}
 
 
 @pytest.mark.parametrize(
@@ -47,7 +48,7 @@ async def test_runner_routes_and_records_every_step(text, intent, agent):
     assert run.replied_by == agent
     assert run.reply
     assert [s["name"] for s in run.steps] == ["guardrails", "router", agent]
-    assert run.steps[1]["detail"] == f"intent={intent}"
+    assert run.steps[1]["detail"].startswith(f"intent={intent} · test-model")
     assert all(s["durationMs"] >= 0 for s in run.steps)
     assert run.total_ms >= 0 and not run.blocked
 
@@ -58,12 +59,12 @@ async def test_injection_is_blocked_before_routing():
     assert [s["name"] for s in run.steps] == ["guardrails", "safe_reply"]
     assert run.steps[0]["status"] == "blocked"
     assert run.replied_by == "safe_reply"
-    assert "team member" in run.reply
+    assert run.reply == TEST_REPLY  # written by the model, like every reply
 
 
 async def test_a_crash_keeps_the_steps_that_ran(monkeypatch):
     class BrokenGraph:
-        async def astream(self, state, stream_mode):
+        async def astream(self, state, config=None, stream_mode=None):
             yield {"guardrails": {"blocked": False}}
             raise RuntimeError("model timeout")
 
@@ -78,3 +79,20 @@ def test_describe_steps():
     assert describe("guardrails", {"blocked": True})[1] == "blocked"
     assert describe("router", {}) == ("intent=other", "ok")
     assert describe("sales", {"reply": "abc"}) == ("Reply drafted (3 characters)", "ok")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["3bhk chahiye, budget 1.2 cr tak", "Saturday ko visit kar sakte hain?", "possession kab tak milega"],
+)
+def test_short_hinglish_messages_are_recognised(text):
+    from app.agents.language import detect_language
+
+    assert detect_language(text) == "hinglish"
+
+
+@pytest.mark.parametrize("text", ["Can I visit on Saturday?", "Is the price negotiable for a 3BHK?", "ok"])
+def test_english_stays_english(text):
+    from app.agents.language import detect_language
+
+    assert detect_language(text) == "en"

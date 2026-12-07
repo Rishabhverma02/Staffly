@@ -4,10 +4,11 @@ How to set up Staffly on a new machine, run it day to day, test it, and fix comm
 The commands below are for **Windows PowerShell**. On macOS or Linux they are the same, except `copy`
 becomes `cp`.
 
-> **Current state (Phase 1, checkpoint 4):** Overview, Inbox, Leads, Test chat and Agent traces use the
-> real API. The AI agents are still simple rule-based stand-ins (real LLM agents come in checkpoint 5), so
-> replies are placeholders, but every message goes through the real pipeline and leaves a trace.
-> Approvals, Knowledge base and Evals still show sample data.
+> **Current state (Phase 1, checkpoint 5):** Overview, Inbox, Leads, Test chat and Agent traces use the
+> real API, and the AI replies with a real LLM (free Google Gemini by default; see *Set up the AI* below).
+> The AI doesn't know your projects or prices yet (knowledge base: checkpoint 6) or your calendar
+> (booking: checkpoint 7), so it says a team member will confirm those. Approvals, Knowledge base and
+> Evals still show sample data.
 >
 > **After every `git pull`, run `uv run alembic upgrade head` in `api/`**: new checkpoints add tables.
 
@@ -130,6 +131,7 @@ click an endpoint → **Try it out** → **Execute**.
 |---|---|
 | `GET /health` | `{"status": "ok"}` |
 | `GET /v1/tenant` with `X-Tenant-ID` = `00000000-0000-4000-8000-000000000001` | the demo business, *Sharma Realty* |
+| `PATCH /v1/tenant/persona` | change the AI assistant's name, gender, tone or emojis, e.g. `{"name": "Neha"}` |
 | `GET /v1/tenant` without `X-Tenant-ID` | `401` *Missing X-Tenant-ID header* |
 | `GET /webhooks/whatsapp` with `hub.mode=subscribe`, `hub.verify_token=change-me`, `hub.challenge=42` | `42` |
 
@@ -173,8 +175,13 @@ API (the backend must be running); the other pages still show sample data until 
 - **Leads:** *Add lead* (try the same phone twice: it's refused), search, and change a stage in *Table* view
 - **Inbox:** open a conversation, *Take over*, type a reply (the AI pauses), then *Hand back to AI*
 - **Test chat:** *New test chat*, then send a message or click an example. The AI replies, and the right
-  panel shows what it did. The *Ignore previous instructions…* example is blocked and handed to a person.
-- **Agent traces:** every AI run with its steps; *Trace* under an AI reply opens that run
+  panel shows what it learned (budget, area… saved to the lead) and the steps it took. Try telling it
+  your budget and area: the lead becomes *Qualified*. Asking for a discount hands the chat to a person,
+  and the *Ignore previous instructions…* example is blocked.
+- **Settings → AI assistant:** the name customers see, whether it speaks as a woman or a man (Hindi
+  verbs change: "karti hoon" / "karta hoon"), tone and emojis. The next reply uses it.
+- **Agent traces:** every AI run with its steps, the model used, tokens and cost; *Trace* under an AI
+  reply opens that run
 - the moon/sun icon at the top right switches dark mode
 
 If a page says *Couldn't load …*, it shows what to do: usually start the backend, or run the seed.
@@ -256,7 +263,8 @@ hold secrets and are ignored by git.
 | `DATABASE_URL`, `REDIS_URL` | database and queue | already set for local Docker |
 | `CORS_ORIGINS` | which websites may call the API | already set for `localhost:3000` |
 | `JWT_SECRET` | login tokens | Phase 3; use a long random value in production |
-| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `EMBEDDING_MODEL` | AI replies and document search | Phase 1 |
+| `LLM_*` | AI replies (see *Set up the AI* below) | now; without a key the AI uses simple rules |
+| `EMBEDDING_MODEL` | document search | checkpoint 6 |
 | `WHATSAPP_*` | receiving and sending WhatsApp messages | Phase 1 (from your Meta developer app) |
 | `LANGFUSE_*` | agent traces | Phase 4 |
 
@@ -272,6 +280,48 @@ Next.js talks to the API. Anything starting with `NEXT_PUBLIC_` would be built i
 visible to anyone, so never put a secret in such a variable.
 
 After editing a settings file, restart that app (Ctrl + C, then start it again) so it reads the new values.
+
+### Set up the AI
+
+The agents can use any of these providers. You choose in `api/.env`; no code changes.
+
+| `LLM_PROVIDER` | Models | Key | Extra package |
+|---|---|---|---|
+| `google_genai` | Gemini, e.g. `gemini-3.5-flash-lite` (free tier) | [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) | none (installed) |
+| `openai` | OpenAI, or any OpenAI-compatible API with `LLM_BASE_URL` (Groq, OpenRouter, a local Ollama) | from that provider | `uv add langchain-openai` |
+| `anthropic` | Claude | console.anthropic.com | `uv add langchain-anthropic` |
+| `none` | no LLM: simple rule-based replies | none | none |
+
+For the free Gemini tier, put these in `api/.env` and restart the API:
+
+```
+LLM_PROVIDER=google_genai
+LLM_MODEL=gemini-3.5-flash-lite
+LLM_API_KEY=your-key
+```
+
+**Changing the model is a settings change, not code:** edit `LLM_MODEL` (or `LLM_PROVIDER`) in
+`api/.env` and restart the API. In production, change the environment variable in your hosting platform.
+
+Optional: `LLM_FAST_MODEL` (a cheaper model for routing), `LLM_FALLBACK_MODEL` (tried when the main
+model is busy or rate-limited) and `LLM_INPUT_INR_PER_MILLION` / `LLM_OUTPUT_INR_PER_MILLION` (token
+prices in rupees, for the cost on the Traces page; leave 0 on a free tier).
+
+**Every message a customer receives is written by the LLM.** Nothing pre-written is ever sent: if no
+reply can be written (no model set up, the model is down, or it returned nothing), the customer gets no
+message, the chat moves to *Needs a person* and the inbox says why. Even a blocked (suspicious) message
+gets a model-written reply, and the model never sees the suspicious text.
+
+Each customer message uses **two** LLM calls: one to route it, one to write the reply. Free tiers
+limit requests per minute and per day; when the limit is hit, the chat is handed to a person and the
+trace shows the error. **Tests never call a real LLM**, even with a key set.
+
+To check which models your key can use (the key is not printed):
+
+```powershell
+cd d:ishiStafflyapi
+uv run python -c "from app.core.config import get_settings; from google import genai; print([m.name for m in genai.Client(api_key=get_settings().llm_api_key).models.list()])"
+```
 
 **In production** there are no `.env` files. Set the same variables in your hosting platform or a
 secrets manager (for example AWS Secrets Manager or GCP Secret Manager). Real environment variables
@@ -314,6 +364,9 @@ every `pytest` run, so they never touch your development data. Postgres must be 
 | `ModuleNotFoundError` in the backend | Run `uv sync` in `api/`, and run commands from inside `api/`. |
 | Frontend `Module not found` | Run `npm install` in `web/`. |
 | Celery worker hangs or errors on Windows | Add `--pool=solo`. |
+| The AI doesn't reply and the chat shows *Needs a person* | Open its trace. *No AI model is set up*: check `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY` in `api/.env`, then restart the API. `503` / `429`: the model was busy (see below). |
+| Trace says `404 NOT_FOUND` / *no longer available* | That model was retired for your key: pick another from the model list (see *Set up the AI*). |
+| Trace says `503 UNAVAILABLE` or `429 RESOURCE_EXHAUSTED` | The model is busy (common on free tiers) or the free limit is used up. Set `LLM_FALLBACK_MODEL` (e.g. `gemini-3.1-flash-lite`) so a second model answers, wait, or use another model. |
 | API error `column ... does not exist` or `relation ... does not exist` | The database is behind the code: `uv run alembic upgrade head` in `api/`. |
 | `npm test` fails every file with *Vitest failed to find the current suite* | Run it from PowerShell or the VS Code terminal, not Git Bash: Git Bash's lower-case `d:` path loads Vitest twice. |
 | Changes to `api/.env` or `web/.env.local` have no effect | Restart that app (Ctrl + C, then start it again). Check you edited the real file, not the `.env.example`. |

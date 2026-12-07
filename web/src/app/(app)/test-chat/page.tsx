@@ -36,13 +36,15 @@ async function TestChat({ searchParams }: Pick<PageProps<"/test-chat">, "searchP
           api.listTraces({ conversationId: selectedId, limit: 1 }),
         ])
       : [null, null];
-    return { chats: chats.items, selected, lastRun: runs?.items[0] ?? null };
+    const lead = selected ? await api.getLead(selected.leadId).catch(nullIfNotFound) : null;
+    return { chats: chats.items, selected, lead, lastRun: runs?.items[0] ?? null };
   });
   if (loaded instanceof ApiError) return <ApiErrorNotice error={loaded} what="the test chat" />;
   return (
     <TestChatView
       chats={loaded.chats}
       selected={loaded.selected}
+      lead={loaded.lead}
       lastRun={loaded.selected ? loaded.lastRun : null}
       now={new Date().toISOString()}
     />

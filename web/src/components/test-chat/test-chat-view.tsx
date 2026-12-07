@@ -3,14 +3,15 @@
 
 import { Activity, FlaskConical } from "lucide-react";
 import Link from "next/link";
-import { LanguageBadge } from "@/components/domain-badges";
+import { LanguageBadge, ScoreBadge, StageBadge } from "@/components/domain-badges";
 import { ConversationActions } from "@/components/inbox/conversation-actions";
 import { MessageItem } from "@/components/inbox/inbox-view";
 import { runStatusMeta } from "@/components/traces/trace-viewer";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { timeAgo } from "@/lib/format";
-import type { AgentRun, Conversation, ConversationDetail } from "@/lib/types";
+import { activeTemplate } from "@/lib/template";
+import type { AgentRun, Conversation, ConversationDetail, Lead } from "@/lib/types";
 import { cn, formatMs } from "@/lib/utils";
 import { DeleteTestChatButton, StartTestChatButton, TestChatComposer } from "./test-chat-controls";
 
@@ -25,11 +26,13 @@ const pausedNote: Record<Conversation["status"], string | null> = {
 export function TestChatView({
   chats,
   selected,
+  lead = null,
   lastRun,
   now,
 }: {
   chats: Conversation[];
   selected: ConversationDetail | null;
+  lead?: Lead | null;
   lastRun: AgentRun | null;
   now: string;
 }) {
@@ -110,9 +113,33 @@ export function TestChatView({
 
       {/* What the AI did for the last message */}
       <aside aria-label="Last run" className="hidden min-h-0 overflow-y-auto border-l border-border p-5 xl:block">
+        {lead && <Learned lead={lead} />}
         <LastRun run={lastRun} />
       </aside>
     </Card>
+  );
+}
+
+/** What the AI has learned about the test customer so far: saved to the lead as it would be for real. */
+export function Learned({ lead }: { lead: Lead }) {
+  return (
+    <section aria-label="What the AI learned" className="mb-6 border-b border-border pb-5">
+      <div className="flex items-center gap-2">
+        <p className="flex-1 text-sm font-medium">What the AI learned</p>
+        <StageBadge stage={lead.stage} />
+        <ScoreBadge score={lead.score} />
+      </div>
+      <dl className="mt-3 space-y-1.5 text-sm">
+        {activeTemplate.qualificationFields.map((f) => (
+          <div key={f.key} className="flex justify-between gap-3">
+            <dt className="text-muted">{f.label}</dt>
+            <dd className={cn("text-right", !lead.qualification[f.key] && "text-muted italic")}>
+              {lead.qualification[f.key] ?? "Not yet"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
