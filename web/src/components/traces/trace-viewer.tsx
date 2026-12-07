@@ -1,10 +1,12 @@
-"use client";
+// Agent runs and their steps. Server-rendered: the selected run is in the URL (?t=…), so a trace
+// can be linked from the inbox and the test chat.
 
-import { Bot, Brain, Database, ShieldAlert, ShieldCheck, Wrench } from "lucide-react";
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Bot, Brain, CircleAlert, Database, PauseCircle, ShieldAlert, ShieldCheck, Wrench } from "lucide-react";
+import Link from "next/link";
+import { Badge, type Tone } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import type { Trace, TraceStepKind } from "@/lib/types";
+import { timeAgo } from "@/lib/format";
+import type { AgentRun, RunStatus, TraceStep, TraceStepKind } from "@/lib/types";
 import { cn, formatInr, formatMs } from "@/lib/utils";
 
 const kindMeta: Record<TraceStepKind, { label: string; Icon: typeof Bot }> = {
@@ -15,105 +17,155 @@ const kindMeta: Record<TraceStepKind, { label: string; Icon: typeof Bot }> = {
   guardrail: { label: "Guardrail", Icon: ShieldCheck },
 };
 
-/**
- * Waterfall view of one agent run. Mirrors what Langfuse records; this is the in-app summary.
- * Bar offset is the step's sequential start within the run, its width the step's duration.
- */
-export function TraceViewer({ traces }: { traces: Trace[] }) {
-  const [selectedId, setSelectedId] = useState(traces[0]?.id);
-  const trace = traces.find((t) => t.id === selectedId) ?? traces[0];
+export const runStatusMeta: Record<RunStatus, { label: string; tone: Tone }> = {
+  ok: { label: "Replied", tone: "good" },
+  blocked: { label: "Blocked", tone: "warning" },
+  skipped: { label: "AI paused", tone: "neutral" },
+  error: { label: "Failed", tone: "critical" },
+};
 
-  // Steps at depth 0 run one after another; children run within their parent.
-  const offsets: number[] = [];
+/** Where each step's bar starts: steps run one after another. */
+export function stepOffsets(steps: Pick<TraceStep, "durationMs">[]): number[] {
   let cursor = 0;
-  let parentStart = 0;
-  let childCursor = 0;
-  for (const s of trace.steps) {
-    if (s.depth === 0) {
-      offsets.push(cursor);
-      parentStart = cursor;
-      childCursor = cursor;
-      cursor += s.durationMs;
-    } else {
-      offsets.push(Math.max(childCursor, parentStart));
-      childCursor += s.durationMs;
-    }
+  return steps.map((s) => {
+    const start = cursor;
+    cursor += s.durationMs;
+    return start;
+  });
+}
+
+export function TraceViewer({ runs, selected, now }: { runs: AgentRun[]; selected: AgentRun | null; now: string }) {
+  const at = new Date(now);
+  if (runs.length === 0 && !selected) {
+    return (
+      <Card className="p-10 text-center text-sm text-muted">
+        No agent runs yet. Send a message in the{" "}
+        <Link href="/test-chat" className="text-accent hover:underline">
+          test chat
+        </Link>{" "}
+        to see one.
+      </Card>
+    );
   }
-  const total = Math.max(trace.totalMs, cursor);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-      <Card className="h-fit">
-        <ul className="divide-y divide-border">
-          {traces.map((t) => (
-            <li key={t.id}>
-              <button
-                onClick={() => setSelectedId(t.id)}
-                aria-current={t.id === trace.id}
-                className={cn("w-full px-4 py-3 text-left", t.id === trace.id ? "bg-subtle" : "hover:bg-subtle/60")}
-              >
-                <p className="text-sm font-medium">{t.leadName}</p>
-                <p className="tabular mt-0.5 text-xs text-muted">
-                  {t.id} · {t.started} · {formatMs(t.totalMs)} · {formatInr(t.costInr)}
-                </p>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <Card>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border px-5 py-3 text-sm">
-          <span className="font-medium">{trace.id}</span>
-          <span className="text-muted">
-            Steps <span className="tabular text-fg">{trace.steps.length}</span>
-          </span>
-          <span className="text-muted">
-            Latency <span className="tabular text-fg">{formatMs(trace.totalMs)}</span>
-          </span>
-          <span className="text-muted">
-            Cost <span className="tabular text-fg">{formatInr(trace.costInr)}</span>
-          </span>
-        </div>
-
-        <ol className="divide-y divide-border">
-          {trace.steps.map((s, i) => {
-            const { label, Icon } = s.status === "blocked" ? { label: "Guardrail", Icon: ShieldAlert } : kindMeta[s.kind];
+    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+      <Card className="h-fit overflow-hidden">
+        <ul className="divide-y divide-border" aria-label="Agent runs">
+          {runs.map((r) => {
+            const status = runStatusMeta[r.status];
             return (
-              <li key={s.id} className="grid grid-cols-1 items-center gap-2 px-5 py-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                <div className="flex min-w-0 items-start gap-2" style={{ paddingLeft: s.depth * 20 }}>
-                  <Icon
-                    className={cn("mt-0.5 size-4 shrink-0", s.status === "blocked" ? "text-warning" : "text-muted")}
-                    aria-label={label}
-                  />
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm">
-                      <span className="font-mono text-[13px]">{s.name}</span>
-                      {s.status === "blocked" && <Badge tone="warning">Needs approval</Badge>}
-                    </p>
-                    <p className="truncate text-xs text-muted" title={s.detail}>
-                      {s.detail}
-                    </p>
+              <li key={r.id}>
+                <Link
+                  href={`/traces?t=${r.id}`}
+                  aria-current={r.id === selected?.id ? "true" : undefined}
+                  className={cn("block px-4 py-3", r.id === selected?.id ? "bg-subtle" : "hover:bg-subtle/60")}
+                >
+                  <div className="flex items-center gap-2">
+                    <p className="flex-1 truncate text-sm font-medium">{r.leadName ?? "Unknown lead"}</p>
+                    <Badge tone={status.tone}>{status.label}</Badge>
                   </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="relative h-2 flex-1 rounded-full bg-subtle" aria-hidden>
-                    <div
-                      className="absolute h-2 rounded-full bg-[var(--series-1)]"
-                      style={{
-                        left: `${(offsets[i] / total) * 100}%`,
-                        width: `${Math.max((s.durationMs / total) * 100, 0.8)}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="tabular w-14 text-right text-xs">{formatMs(s.durationMs)}</span>
-                  <span className="tabular w-12 text-right text-xs text-muted">{s.costInr ? formatInr(s.costInr) : ""}</span>
-                </div>
+                  <p className="mt-0.5 truncate text-xs text-muted">{r.input ?? "—"}</p>
+                  <p className="tabular mt-0.5 text-[11px] text-muted">
+                    {timeAgo(r.createdAt, at)} · {formatMs(r.totalMs)}
+                    {r.intent ? ` · ${r.intent}` : ""}
+                  </p>
+                </Link>
               </li>
             );
           })}
-        </ol>
+        </ul>
       </Card>
+
+      {selected ? <RunDetail run={selected} /> : <Card className="p-10 text-center text-sm text-muted">Select a run</Card>}
     </div>
+  );
+}
+
+export function RunDetail({ run }: { run: AgentRun }) {
+  const offsets = stepOffsets(run.steps);
+  const total = Math.max(run.totalMs, ...run.steps.map((s, i) => offsets[i] + s.durationMs), 1);
+  const status = runStatusMeta[run.status];
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border px-5 py-3 text-sm">
+        <Badge tone={status.tone}>{status.label}</Badge>
+        <span className="text-muted">
+          Intent <span className="text-fg">{run.intent ?? "—"}</span>
+        </span>
+        <span className="text-muted">
+          Agent <span className="text-fg">{run.agent ?? "—"}</span>
+        </span>
+        <span className="text-muted">
+          Latency <span className="tabular text-fg">{formatMs(run.totalMs)}</span>
+        </span>
+        <span className="text-muted">
+          Cost <span className="tabular text-fg">{formatInr(run.costInr)}</span>
+        </span>
+      </div>
+
+      <dl className="grid gap-3 border-b border-border px-5 py-4 text-sm md:grid-cols-2">
+        <div>
+          <dt className="text-xs text-muted">Customer said</dt>
+          <dd className="mt-1 whitespace-pre-wrap">{run.input ?? "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">AI replied</dt>
+          <dd className={cn("mt-1 whitespace-pre-wrap", !run.output && "text-muted italic")}>
+            {run.output ?? (run.status === "skipped" ? "Nothing: a person has this chat" : "No reply")}
+          </dd>
+        </div>
+      </dl>
+
+      {run.error && (
+        <p role="alert" className="flex items-start gap-2 border-b border-border bg-critical-soft px-5 py-3 text-sm text-critical-text">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {run.error}
+        </p>
+      )}
+
+      <ol className="divide-y divide-border" aria-label="Steps">
+        {run.steps.map((s, i) => {
+          const blocked = s.status === "blocked";
+          const { label, Icon } = blocked
+            ? { label: "Guardrail", Icon: ShieldAlert }
+            : s.name === "pipeline"
+              ? { label: "Pipeline", Icon: PauseCircle }
+              : kindMeta[s.kind];
+          return (
+            <li
+              key={`${s.name}-${i}`}
+              className="grid grid-cols-1 items-center gap-2 px-5 py-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+            >
+              <div className="flex min-w-0 items-start gap-2">
+                <Icon className={cn("mt-0.5 size-4 shrink-0", blocked ? "text-warning" : "text-muted")} aria-label={label} />
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-1.5 text-sm">
+                    <span className="font-mono text-[13px]">{s.name}</span>
+                    {blocked && <Badge tone="warning">Blocked</Badge>}
+                  </p>
+                  <p className="truncate text-xs text-muted" title={s.detail}>
+                    {s.detail}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="relative h-2 flex-1 rounded-full bg-subtle" aria-hidden>
+                  <div
+                    className="absolute h-2 rounded-full bg-[var(--series-1)]"
+                    style={{
+                      left: `${(offsets[i] / total) * 100}%`,
+                      width: `${Math.max((s.durationMs / total) * 100, 0.8)}%`,
+                    }}
+                  />
+                </div>
+                <span className="tabular w-14 text-right text-xs">{formatMs(s.durationMs)}</span>
+                <span className="tabular w-12 text-right text-xs text-muted">{s.costInr ? formatInr(s.costInr) : ""}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
   );
 }

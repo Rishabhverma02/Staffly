@@ -4,8 +4,12 @@ How to set up Staffly on a new machine, run it day to day, test it, and fix comm
 The commands below are for **Windows PowerShell**. On macOS or Linux they are the same, except `copy`
 becomes `cp`.
 
-> **Current state:** the dashboard (`web/`) runs on sample data and does not call the API yet.
-> The backend (`api/`) runs on its own. Connecting the two is part of Phase 1.
+> **Current state (Phase 1, checkpoint 4):** Overview, Inbox, Leads, Test chat and Agent traces use the
+> real API. The AI agents are still simple rule-based stand-ins (real LLM agents come in checkpoint 5), so
+> replies are placeholders, but every message goes through the real pipeline and leaves a trace.
+> Approvals, Knowledge base and Evals still show sample data.
+>
+> **After every `git pull`, run `uv run alembic upgrade head` in `api/`**: new checkpoints add tables.
 
 ---
 
@@ -103,7 +107,8 @@ Ready when you see `Local: http://localhost:3000`. Pages reload when you save a 
 
 ### Step 4 (optional): background worker (terminal 3)
 
-The worker runs AI replies and document processing. It isn't needed until Phase 1, but you can start it:
+The worker answers messages that arrive from channels (WhatsApp, from checkpoint 9) and will process
+documents. The test chat doesn't need it: it answers straight away. You can start it with:
 
 ```powershell
 cd d:\rishi\Staffly\api
@@ -145,17 +150,31 @@ This header only works in development; production refuses it.
 | `POST /v1/conversations/{id}/messages` | reply as a person: `{"text": "..."}`; the AI pauses (`human_handling`) |
 | `GET /v1/stats/overview` | the Overview page's numbers, chart and funnel (days in India time) |
 
+**Test chat and agent traces:**
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/test-chat` | your test chats (never shown in leads, inbox or numbers) |
+| `POST /v1/test-chat` | start a test chat |
+| `POST /v1/test-chat/{id}/messages` | write as the customer: `{"text": "..."}`; returns the AI's reply and its trace |
+| `DELETE /v1/test-chat/{id}` | delete a test chat with its messages and traces |
+| `GET /v1/traces?conversationId=&limit=&offset=` | agent runs, newest first: status, intent, agent, steps, time, cost |
+| `GET /v1/traces/{id}` | one agent run (phone numbers and emails in the customer's text are masked) |
+
 Errors come back as `{"detail": "..."}`: `404` not found (including another business's data), `409` duplicate
 phone, `422` invalid input.
 
 ### Frontend
 
-Open **http://localhost:3000**. Overview, Inbox and Leads show real data from the API (the backend must
-be running); the other pages still show sample data until their checkpoints. Try:
+Open **http://localhost:3000**. Overview, Inbox, Leads, Test chat and Agent traces show real data from the
+API (the backend must be running); the other pages still show sample data until their checkpoints. Try:
 
 - **Overview:** the numbers, chart and funnel come from your leads; hover the chart for each day's number
 - **Leads:** *Add lead* (try the same phone twice: it's refused), search, and change a stage in *Table* view
 - **Inbox:** open a conversation, *Take over*, type a reply (the AI pauses), then *Hand back to AI*
+- **Test chat:** *New test chat*, then send a message or click an example. The AI replies, and the right
+  panel shows what it did. The *Ignore previous instructions…* example is blocked and handed to a person.
+- **Agent traces:** every AI run with its steps; *Trace* under an AI reply opens that run
 - the moon/sun icon at the top right switches dark mode
 
 If a page says *Couldn't load …*, it shows what to do: usually start the backend, or run the seed.
@@ -295,6 +314,8 @@ every `pytest` run, so they never touch your development data. Postgres must be 
 | `ModuleNotFoundError` in the backend | Run `uv sync` in `api/`, and run commands from inside `api/`. |
 | Frontend `Module not found` | Run `npm install` in `web/`. |
 | Celery worker hangs or errors on Windows | Add `--pool=solo`. |
+| API error `column ... does not exist` or `relation ... does not exist` | The database is behind the code: `uv run alembic upgrade head` in `api/`. |
+| `npm test` fails every file with *Vitest failed to find the current suite* | Run it from PowerShell or the VS Code terminal, not Git Bash: Git Bash's lower-case `d:` path loads Vitest twice. |
 | Changes to `api/.env` or `web/.env.local` have no effect | Restart that app (Ctrl + C, then start it again). Check you edited the real file, not the `.env.example`. |
 
 ---

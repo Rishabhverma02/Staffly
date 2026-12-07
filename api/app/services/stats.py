@@ -38,18 +38,19 @@ async def overview_stats(scope: TenantScope, now: datetime | None = None) -> Ove
     period_start = today - timedelta(days=PERIOD_DAYS - 1)
     session = scope.session
     day = _local_day(Lead.created_at)
+    real = Lead.is_test.is_(False)  # test-chat leads don't count
 
     per_day = dict(
         (
             await session.execute(
                 scope.select(Lead, day, func.count(Lead.id))
-                .where(day >= chart_start, day <= today)
+                .where(real, day >= chart_start, day <= today)
                 .group_by(day)
             )
         ).all()
     )
 
-    in_period = (day >= period_start, day <= today)
+    in_period = (real, day >= period_start, day <= today)
     by_stage = dict(
         (
             await session.execute(
@@ -63,7 +64,10 @@ async def overview_stats(scope: TenantScope, now: datetime | None = None) -> Ove
         )
     )
     needs_human = await session.scalar(
-        scope.select(Conversation, func.count(Conversation.id)).where(Conversation.status == "needs_human")
+        scope.select(Conversation, func.count(Conversation.id)).where(
+            Conversation.status == "needs_human",
+            Conversation.lead_id.in_(scope.select(Lead, Lead.id).where(real)),
+        )
     )
 
     total = sum(by_stage.values())

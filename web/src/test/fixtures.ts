@@ -1,5 +1,5 @@
 // Test data shaped exactly like the API's responses.
-import type { ConversationDetail, Lead, Message, OverviewStats } from "@/lib/types";
+import type { AgentRun, ConversationDetail, Lead, Message, OverviewStats } from "@/lib/types";
 
 export const NOW = "2026-12-07T10:00:00.000Z";
 export const minutesAgo = (m: number) => new Date(new Date(NOW).getTime() - m * 60_000).toISOString();
@@ -32,6 +32,7 @@ export function makeMessage(overrides: Partial<Message> = {}): Message {
     agent: null,
     text: "Hi, 3BHK price?",
     citations: null,
+    traceId: null,
     createdAt: minutesAgo(5),
     ...overrides,
   };
@@ -75,6 +76,29 @@ export function makeStats(overrides: Partial<OverviewStats> = {}): OverviewStats
       { stage: "negotiation", value: 9 },
       { stage: "won", value: 4 },
     ],
+    ...overrides,
+  };
+}
+
+export function makeRun(overrides: Partial<AgentRun> = {}): AgentRun {
+  return {
+    id: id("run"),
+    conversationId: "convo-1",
+    leadName: "Rohan Mehta",
+    status: "ok",
+    intent: "pricing",
+    agent: "sales",
+    input: "Baner 3BHK price?",
+    output: "3 BHK starts at ₹1.2 Cr.",
+    steps: [
+      { kind: "guardrail", name: "guardrails", detail: "Input clean", durationMs: 4, status: "ok", costInr: null },
+      { kind: "agent", name: "router", detail: "intent=pricing", durationMs: 10, status: "ok", costInr: null },
+      { kind: "agent", name: "sales", detail: "Reply drafted (24 characters)", durationMs: 26, status: "ok", costInr: 0.2 },
+    ],
+    totalMs: 40,
+    costInr: 0.2,
+    error: null,
+    createdAt: minutesAgo(3),
     ...overrides,
   };
 }

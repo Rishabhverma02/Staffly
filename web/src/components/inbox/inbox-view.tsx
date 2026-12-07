@@ -1,7 +1,7 @@
 // Server-rendered inbox: the URL holds the filter and the open conversation (?status=…&c=…), so links,
 // the back button and refreshes all work. Only the reply box and status buttons run in the browser.
 
-import { Bot, FileText, Hand, UserRound } from "lucide-react";
+import { Activity, Bot, FileText, Hand, UserRound } from "lucide-react";
 import Link from "next/link";
 import { AgentBadge, ChannelBadge, LanguageBadge, ScoreBadge, StageBadge } from "@/components/domain-badges";
 import { Badge } from "@/components/ui/badge";
@@ -164,7 +164,18 @@ export function InboxView({
   );
 }
 
-function MessageItem({ message: m }: { message: Message }) {
+/**
+ * One chat bubble. The inbox shows the business's side on the right; the test chat flips it, because
+ * there you are the customer.
+ */
+export function MessageItem({
+  message: m,
+  customerSide = "left",
+}: {
+  message: Message;
+  customerSide?: "left" | "right";
+}) {
+  const onRight = (m.role === "customer") === (customerSide === "right");
   if (m.role === "system") {
     return (
       <li className="text-center text-xs text-muted">
@@ -173,13 +184,14 @@ function MessageItem({ message: m }: { message: Message }) {
     );
   }
   return (
-    <li className={cn("flex flex-col", m.role === "customer" ? "items-start" : "items-end")}>
+    <li className={cn("flex flex-col", onRight ? "items-end" : "items-start")}>
       <div
         className={cn(
           "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
-          m.role === "customer" && "rounded-tl-sm border border-border bg-surface",
-          m.role === "agent" && "rounded-tr-sm bg-accent text-accent-fg",
-          m.role === "human" && "rounded-tr-sm bg-fg text-bg",
+          onRight ? "rounded-tr-sm" : "rounded-tl-sm",
+          m.role === "customer" && "border border-border bg-surface",
+          m.role === "agent" && "bg-accent text-accent-fg",
+          m.role === "human" && "bg-fg text-bg",
         )}
       >
         {m.text}
@@ -207,6 +219,11 @@ function MessageItem({ message: m }: { message: Message }) {
         ) : null}
         {m.role === "human" && <Badge>Team</Badge>}
         <time dateTime={m.createdAt}>{clockTime(m.createdAt)}</time>
+        {m.traceId && (
+          <Link href={`/traces?t=${m.traceId}`} className="inline-flex items-center gap-0.5 text-accent hover:underline">
+            <Activity className="size-3" aria-hidden /> Trace
+          </Link>
+        )}
       </div>
     </li>
   );

@@ -17,7 +17,8 @@ from tests.db_utils import alembic_config, database_url, recreate_database
 MIGRATIONS_DB_URL = database_url("staffly_migrations_test")
 
 EXPECTED_TABLES = {
-    "tenants", "users", "leads", "conversations", "messages", "approvals", "documents", "chunks",
+    "tenants", "users", "leads", "conversations", "messages", "agent_runs",
+    "approvals", "documents", "chunks",
 }  # fmt: skip
 
 

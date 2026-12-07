@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, errorMessage, TENANT_HEADER, toQuery } from "./api-client";
+import { ApiError, createApiClient, errorMessage, nullIfNotFound, TENANT_HEADER, toQuery } from "./api-client";
 
 const TENANT = "00000000-0000-4000-8000-000000000001";
 
@@ -87,5 +87,43 @@ describe("toQuery", () => {
   it("skips empty values", () => {
     expect(toQuery({ a: "1", b: undefined, c: null, d: "", e: 0 })).toBe("?a=1&e=0");
     expect(toQuery({})).toBe("");
+  });
+});
+
+describe("traces and test chat", () => {
+  it("lists a conversation's traces and fetches one", async () => {
+    const { fetch, api } = client(json({ items: [], total: 0, limit: 1, offset: 0 }));
+    await api.listTraces({ conversationId: "c1", limit: 1 });
+    await api.getTrace("r/1");
+    const urls = fetch.mock.calls.map((call) => (call as unknown as [string])[0]);
+    expect(urls).toEqual(["http://api.test/v1/traces?conversationId=c1&limit=1", "http://api.test/v1/traces/r%2F1"]);
+  });
+
+  it("starts, writes to and deletes a test chat", async () => {
+    const { fetch, api } = client(json({}, 201));
+    await api.startTestChat();
+    await api.sendTestMessage("c1", "price?");
+    await api.listTestChats();
+    const calls = fetch.mock.calls.map((call) => {
+      const [url, init] = call as unknown as [string, RequestInit];
+      return [init.method, url, init.body];
+    });
+    expect(calls).toEqual([
+      ["POST", "http://api.test/v1/test-chat", undefined],
+      ["POST", "http://api.test/v1/test-chat/c1/messages", JSON.stringify({ text: "price?" })],
+      ["GET", "http://api.test/v1/test-chat", undefined],
+    ]);
+
+    const { fetch: del, api: api2 } = client(new Response(null, { status: 204 }));
+    await expect(api2.deleteTestChat("c1")).resolves.toBeUndefined();
+    expect((del.mock.calls[0] as unknown as [string, RequestInit])[1].method).toBe("DELETE");
+  });
+});
+
+describe("nullIfNotFound", () => {
+  it("turns a 404 into null and lets other errors through", () => {
+    expect(nullIfNotFound(new ApiError(404, "gone"))).toBeNull();
+    expect(() => nullIfNotFound(new ApiError(500, "boom"))).toThrow("boom");
+    expect(() => nullIfNotFound(new TypeError("bug"))).toThrow(TypeError);
   });
 });

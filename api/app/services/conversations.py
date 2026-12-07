@@ -77,10 +77,12 @@ async def list_conversations(
     status: ConversationStatus | None = None,
     channel: Channel | None = None,
     lead_id: UUID | None = None,
+    test: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[ConversationOut], int]:
-    filters = []
+    """The inbox. `test=True` lists the dashboard's test chats instead of real conversations."""
+    filters = [Conversation.lead_id.in_(scope.select(Lead, Lead.id).where(Lead.is_test.is_(test)))]
     if status:
         filters.append(Conversation.status == status)
     if channel:
@@ -156,6 +158,7 @@ async def add_message(
     agent: AgentName | None = None,
     external_id: str | None = None,
     citations: list[dict] | None = None,
+    trace_id: str | None = None,
 ) -> Message:
     # Set here, not by the DB (whose now() is fixed for the whole transaction), and kept strictly after
     # the previous message: the clock can return the same time twice, and order must never be a coin toss.
@@ -173,6 +176,7 @@ async def add_message(
             text=text,
             external_id=external_id,
             citations=citations,
+            trace_id=trace_id,
             created_at=now,
         )
     )

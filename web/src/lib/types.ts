@@ -65,6 +65,7 @@ export interface Message {
   agent: AgentName | null;
   text: string;
   citations: Citation[] | null;
+  traceId: string | null; // the agent run that wrote this reply
   createdAt: string;
 }
 
@@ -104,6 +105,44 @@ export interface OverviewStats {
   funnel: { stage: LeadStage; value: number }[];
 }
 
+// ---- API: agent runs (traces) and the test chat ----------------------------------------------------
+
+export type TraceStepKind = "agent" | "llm" | "tool" | "retrieval" | "guardrail";
+export type RunStatus = "ok" | "blocked" | "skipped" | "error";
+
+export interface TraceStep {
+  kind: TraceStepKind;
+  name: string;
+  detail: string;
+  durationMs: number;
+  status: "ok" | "blocked" | "error";
+  costInr: number | null;
+}
+
+/** One run of the agents for one customer message. */
+export interface AgentRun {
+  id: string;
+  conversationId: string;
+  leadName: string | null;
+  status: RunStatus;
+  intent: string | null;
+  agent: string | null;
+  input: string | null; // the customer's message, with phone numbers and emails masked
+  output: string | null; // the reply, if one was sent
+  steps: TraceStep[];
+  totalMs: number;
+  costInr: number;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface TestChatReply {
+  customerMessage: Message;
+  reply: Message | null;
+  trace: AgentRun;
+  conversation: ConversationDetail;
+}
+
 // ---- Not on the API yet: sample data until their checkpoints ---------------------------------------
 
 export type ApprovalKind = "discount" | "refund" | "booking" | "outbound_message";
@@ -130,29 +169,6 @@ export interface KnowledgeDoc {
   chunks: number;
   status: "indexed" | "processing" | "failed";
   updated: string;
-}
-
-export type TraceStepKind = "agent" | "llm" | "tool" | "retrieval" | "guardrail";
-
-export interface TraceStep {
-  id: string;
-  kind: TraceStepKind;
-  name: string;
-  detail: string;
-  durationMs: number;
-  costInr?: number;
-  status: "ok" | "blocked" | "error";
-  depth: number;
-}
-
-export interface Trace {
-  id: string;
-  conversationId: string;
-  leadName: string;
-  started: string;
-  totalMs: number;
-  costInr: number;
-  steps: TraceStep[];
 }
 
 export interface EvalRun {

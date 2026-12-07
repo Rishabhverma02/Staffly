@@ -6,7 +6,7 @@ import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, nullIfNotFound } from "@/lib/api-client";
 import type { ConversationStatus } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Inbox" };
@@ -37,8 +37,8 @@ async function Inbox({ searchParams }: Pick<PageProps<"/inbox">, "searchParams">
   const loaded = await loadOrError(async () => {
     const list = await api.listConversations({ status: filter === "all" ? undefined : filter, limit: 100 });
     const selectedId = typeof c === "string" ? c : list.items[0]?.id;
-    const selected = selectedId ? await api.getConversation(selectedId).catch(notFoundAsNull) : null;
-    const lead = selected ? await api.getLead(selected.leadId).catch(notFoundAsNull) : null;
+    const selected = selectedId ? await api.getConversation(selectedId).catch(nullIfNotFound) : null;
+    const lead = selected ? await api.getLead(selected.leadId).catch(nullIfNotFound) : null;
     return { list, selected, lead };
   });
   if (loaded instanceof ApiError) return <ApiErrorNotice error={loaded} what="the inbox" />;
@@ -52,10 +52,4 @@ async function Inbox({ searchParams }: Pick<PageProps<"/inbox">, "searchParams">
       now={new Date().toISOString()}
     />
   );
-}
-
-/** A conversation or lead from an old link may be gone: show nothing selected instead of an error. */
-function notFoundAsNull(error: unknown): null {
-  if (error instanceof ApiError && error.status === 404) return null;
-  throw error;
 }

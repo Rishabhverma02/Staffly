@@ -4,6 +4,7 @@
 // Each returns a small result object instead of throwing, so forms can show the API's message.
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { api } from "./api";
 import { ApiError } from "./api-client";
 import type { ConversationStatus, LeadScore, LeadStage } from "./types";
@@ -72,4 +73,38 @@ export async function setConversationStatusAction(
 ): Promise<ActionResult> {
   if (!oneOf(status, STATUSES)) return { ok: false, error: "Unknown status." };
   return run(() => api.updateConversation(conversationId, { status }));
+}
+
+// ---- Test chat -----------------------------------------------------------------------------------
+
+/** Start a new test chat and open it. */
+export async function startTestChatAction(): Promise<ActionResult> {
+  let id: string;
+  try {
+    id = (await api.startTestChat()).id;
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    throw error;
+  }
+  redirect(`/test-chat?c=${encodeURIComponent(id)}`); // outside the try: redirect works by throwing
+}
+
+export async function sendTestMessageAction(
+  conversationId: string,
+  _previous: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const message = text(form, "text");
+  if (!message) return { ok: false, error: "Type a message first." };
+  return run(() => api.sendTestMessage(conversationId, message));
+}
+
+export async function deleteTestChatAction(conversationId: string): Promise<ActionResult> {
+  try {
+    await api.deleteTestChat(conversationId);
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    throw error;
+  }
+  redirect("/test-chat");
 }

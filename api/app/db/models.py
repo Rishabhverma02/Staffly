@@ -10,7 +10,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, ForeignKey, MetaData, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, Float, ForeignKey, MetaData, String, Text, UniqueConstraint, false, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -78,6 +78,8 @@ class Lead(TimestampMixin, Base):
     memory_summary: Mapped[str | None] = mapped_column(Text)  # long-term memory across conversations
     first_reply_seconds: Mapped[int | None]
     owner_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # Created by the dashboard's test chat: kept out of the leads list, inbox and stats.
+    is_test: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Conversation(TimestampMixin, Base):
@@ -103,6 +105,27 @@ class Message(TimestampMixin, Base):
     external_id: Mapped[str | None] = mapped_column(String(100), unique=True)  # WhatsApp wamid, for dedupe
     citations: Mapped[list | None] = mapped_column(JSONB)
     trace_id: Mapped[str | None] = mapped_column(String(100))
+
+
+class AgentRun(TimestampMixin, Base):
+    """One run of the agent graph for one customer message: the trace shown on the Traces page."""
+
+    __tablename__ = "agent_runs"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    inbound_message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
+    reply_message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20))  # ok | blocked | skipped | error
+    intent: Mapped[str | None] = mapped_column(String(30))
+    agent: Mapped[str | None] = mapped_column(String(20))  # the agent that wrote the reply
+    # [{"kind", "name", "detail", "durationMs", "status"}], in order. Text in here is PII-masked.
+    steps: Mapped[list] = mapped_column(JSONB, default=list)
+    total_ms: Mapped[int] = mapped_column(default=0)
+    cost_inr: Mapped[float] = mapped_column(Float, default=0.0)  # LLM cost; 0 until real models (CP5)
+    error: Mapped[str | None] = mapped_column(Text)
 
 
 class Approval(TimestampMixin, Base):

@@ -18,6 +18,7 @@ class MessageOut(APIModel):
     agent: AgentName | None
     text: str
     citations: list[dict] | None
+    trace_id: str | None = None  # the agent run that wrote this reply (Traces page)
     created_at: datetime
 
 

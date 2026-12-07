@@ -29,7 +29,7 @@ async def list_leads(
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[Lead], int]:
-    filters = []
+    filters = [Lead.is_test.is_(False)]  # test-chat leads aren't real leads
     if stage:
         filters.append(Lead.stage == stage)
     if score:

@@ -7,14 +7,30 @@ const api = vi.hoisted(() => ({
   updateLead: vi.fn(),
   sendReply: vi.fn(),
   updateConversation: vi.fn(),
+  startTestChat: vi.fn(),
+  sendTestMessage: vi.fn(),
+  deleteTestChat: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
+// Next's redirect() navigates by throwing; the fake throws too, so code after it can't run.
+const redirect = vi.hoisted(() =>
+  vi.fn((url: string) => {
+    throw new Error(`redirect:${url}`);
+  }),
+);
 vi.mock("@/lib/api", () => ({ api }));
 vi.mock("next/cache", () => ({ refresh }));
+vi.mock("next/navigation", () => ({ redirect }));
 
-const { createLeadAction, sendReplyAction, setConversationStatusAction, updateLeadStageAction } = await import(
-  "./actions"
-);
+const {
+  createLeadAction,
+  deleteTestChatAction,
+  sendReplyAction,
+  sendTestMessageAction,
+  setConversationStatusAction,
+  startTestChatAction,
+  updateLeadStageAction,
+} = await import("./actions");
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -100,5 +116,36 @@ describe("other actions", () => {
     api.updateConversation.mockResolvedValue({});
     expect(await setConversationStatusAction("c1", "human_handling")).toEqual({ ok: true });
     expect(api.updateConversation).toHaveBeenCalledWith("c1", { status: "human_handling" });
+  });
+});
+
+describe("test chat actions", () => {
+  it("starts a test chat and opens it", async () => {
+    api.startTestChat.mockResolvedValue({ id: "c 9" });
+    await expect(startTestChatAction()).rejects.toThrow("redirect:/test-chat?c=c%209");
+  });
+
+  it("shows the API's message instead of opening a chat when starting fails", async () => {
+    api.startTestChat.mockRejectedValue(new ApiError(503, "Database is down"));
+    expect(await startTestChatAction()).toEqual({ ok: false, error: "Database is down" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("sends a test message, but not an empty one", async () => {
+    api.sendTestMessage.mockResolvedValue({});
+    expect(await sendTestMessageAction("c1", null, form({ text: "  " }))).toMatchObject({ ok: false });
+    expect(api.sendTestMessage).not.toHaveBeenCalled();
+    expect(await sendTestMessageAction("c1", null, form({ text: " Price? " }))).toEqual({ ok: true });
+    expect(api.sendTestMessage).toHaveBeenCalledWith("c1", "Price?");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("deletes a test chat and goes back to the list", async () => {
+    api.deleteTestChat.mockResolvedValue(undefined);
+    await expect(deleteTestChatAction("c1")).rejects.toThrow("redirect:/test-chat");
+    expect(api.deleteTestChat).toHaveBeenCalledWith("c1");
+
+    api.deleteTestChat.mockRejectedValue(new ApiError(404, "Test chat not found"));
+    expect(await deleteTestChatAction("c1")).toEqual({ ok: false, error: "Test chat not found" });
   });
 });

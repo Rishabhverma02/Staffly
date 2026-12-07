@@ -9,7 +9,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
 ## Project layout
 
 ```
-web/      Next.js dashboard (overview, inbox and leads on the real API; other pages on sample data)
+web/      Next.js dashboard (overview, inbox, leads, test chat and agent traces on the real API; other pages on sample data)
 api/      FastAPI + LangGraph backend (leads, conversations and stats live; agents still placeholders)
 docs/     Architecture
 docker-compose.yml   Postgres (pgvector), Redis, API, worker

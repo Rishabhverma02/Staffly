@@ -79,7 +79,12 @@ Anything risky goes to a person for approval first.
    is stored in Postgres. When a person approves in the dashboard, the run resumes and carries out the exact
    stored action. If they reject it, the agent sends a safe reply instead.
 7. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
-   and record the full trace in Langfuse.
+   and record the run's trace (each step with its time and cost) in the `agent_runs` table, shown on the
+   dashboard's *Agent traces* page. Langfuse comes later for deeper LLM analysis.
+
+Steps 2 to 7 are one function, `app/services/pipeline.py`, used by every channel. If the AI is paused on a
+conversation (a person took over, or it's closed) the run is recorded as *skipped* and nothing is sent. If a
+message is blocked or a run fails, the conversation goes to a person; the customer's message is never lost.
 
 ## Key design decisions
 
@@ -88,7 +93,10 @@ Anything risky goes to a person for approval first.
   approval limits and follow-up timing. Adding an industry means adding a template, not changing code.
   The launch industry is not final; real estate is the demo template.
 - **Webhook in, worker out.** The API never runs agents in the request. This keeps webhooks
-  fast and lets workers retry on LLM or tool failures.
+  fast and lets workers retry on LLM or tool failures. The one exception is the dashboard's test chat,
+  which runs the same pipeline inside the request so the person testing sees the reply at once.
+- **Test data stays out of real data.** Test chats belong to leads marked `is_test`, which the leads list,
+  inbox and numbers leave out.
 - **Multi-tenant from day one.** Every business-owned row has `tenant_id` and every query filters on it.
   Phase 3 adds Postgres row-level security as a second guard. Each tenant has its own AI spend cap.
 - **Humans approve, agents propose.** Risky actions are stored as the exact tool call to run,

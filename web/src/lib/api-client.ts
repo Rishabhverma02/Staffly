@@ -2,6 +2,7 @@
 // fake fetch. The server-only instance the app uses lives in ./api.ts.
 
 import type {
+  AgentRun,
   Channel,
   Conversation,
   ConversationDetail,
@@ -15,6 +16,7 @@ import type {
   Message,
   OverviewStats,
   Page,
+  TestChatReply,
 } from "./types";
 
 export const TENANT_HEADER = "X-Tenant-ID";
@@ -27,6 +29,12 @@ export class ApiError extends Error {
     super(message);
     this.name = "ApiError";
   }
+}
+
+/** For `.catch()`: a 404 becomes null (e.g. an old link to something deleted); other errors go on. */
+export function nullIfNotFound(error: unknown): null {
+  if (error instanceof ApiError && error.status === 404) return null;
+  throw error;
 }
 
 /** Turn a FastAPI error body into one sentence a person can act on. */
@@ -104,6 +112,16 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
       request<Message>("POST", `/v1/conversations/${encodeURIComponent(id)}/messages`, { body: { text } }),
 
     overviewStats: () => request<OverviewStats>("GET", "/v1/stats/overview"),
+
+    listTraces: (query: { conversationId?: string; limit?: number; offset?: number } = {}) =>
+      request<Page<AgentRun>>("GET", "/v1/traces", { query }),
+    getTrace: (id: string) => request<AgentRun>("GET", `/v1/traces/${encodeURIComponent(id)}`),
+
+    listTestChats: () => request<Page<Conversation>>("GET", "/v1/test-chat"),
+    startTestChat: () => request<ConversationDetail>("POST", "/v1/test-chat"),
+    sendTestMessage: (id: string, text: string) =>
+      request<TestChatReply>("POST", `/v1/test-chat/${encodeURIComponent(id)}/messages`, { body: { text } }),
+    deleteTestChat: (id: string) => request<void>("DELETE", `/v1/test-chat/${encodeURIComponent(id)}`),
   };
 }
 
