@@ -6,7 +6,7 @@ import { AgentBadge } from "@/components/domain-badges";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type { Approval, ApprovalKind, ApprovalStatus, Lead } from "@/lib/types";
+import type { Approval, ApprovalKind, ApprovalStatus } from "@/lib/types";
 
 const kindMeta: Record<ApprovalKind, { label: string; Icon: typeof Send }> = {
   discount: { label: "Discount", Icon: IndianRupee },
@@ -17,7 +17,7 @@ const kindMeta: Record<ApprovalKind, { label: string; Icon: typeof Send }> = {
 
 const riskTone: Record<Approval["risk"], Tone> = { low: "neutral", medium: "warning", high: "critical" };
 
-export function ApprovalQueue({ approvals, leads }: { approvals: Approval[]; leads: Lead[] }) {
+export function ApprovalQueue({ approvals }: { approvals: Approval[] }) {
   // Local state only for now; this becomes POST /approvals/{id}/decision once the API is running.
   const [statuses, setStatuses] = useState<Record<string, ApprovalStatus>>(
     Object.fromEntries(approvals.map((a) => [a.id, a.status])),
@@ -39,7 +39,6 @@ export function ApprovalQueue({ approvals, leads }: { approvals: Approval[]; lea
           <ul className="space-y-3">
             {pending.map((a) => {
               const { label, Icon } = kindMeta[a.kind];
-              const lead = leads.find((l) => l.id === a.leadId);
               return (
                 <li key={a.id}>
                   <Card className="p-5">
@@ -52,7 +51,7 @@ export function ApprovalQueue({ approvals, leads }: { approvals: Approval[]; lea
                       </Badge>
                       <AgentBadge agent={a.requestedBy} />
                       <span className="ml-auto text-xs text-muted">
-                        {lead?.name} · {a.time}
+                        {a.leadName} · {a.time}
                       </span>
                     </div>
                     <p className="mt-3 font-medium">{a.summary}</p>

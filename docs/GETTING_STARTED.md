@@ -49,7 +49,8 @@ copy .env.example .env
 uv python install 3.12
 uv sync
 
-# 2. Database: create the tables, then the demo business (Docker must be running; see section 2, step 1)
+# 2. Database: create the tables, then the demo business with sample leads and chats
+#    (Docker must be running; see section 2, step 1)
 uv run alembic upgrade head
 uv run python -m scripts.seed
 
@@ -142,20 +143,22 @@ This header only works in development; production refuses it.
 | `POST /v1/conversations` | start a conversation: `{"leadId": "...", "channel": "whatsapp"}` |
 | `GET` / `PATCH /v1/conversations/{id}` | one conversation with all its messages; `PATCH` changes status or language |
 | `POST /v1/conversations/{id}/messages` | reply as a person: `{"text": "..."}`; the AI pauses (`human_handling`) |
+| `GET /v1/stats/overview` | the Overview page's numbers, chart and funnel (days in India time) |
 
 Errors come back as `{"detail": "..."}`: `404` not found (including another business's data), `409` duplicate
 phone, `422` invalid input.
 
 ### Frontend
 
-Open **http://localhost:3000** and try:
+Open **http://localhost:3000**. Overview, Inbox and Leads show real data from the API (the backend must
+be running); the other pages still show sample data until their checkpoints. Try:
 
-- every page in the left sidebar
-- **Inbox:** open different conversations; filter by *Needs a person*
-- **Leads:** switch between *Pipeline* and *Table*
-- **Approvals:** Approve or Reject an item; it moves to *Recently decided*
-- **Overview:** hover over the line chart to see each day's number
+- **Overview:** the numbers, chart and funnel come from your leads; hover the chart for each day's number
+- **Leads:** *Add lead* (try the same phone twice: it's refused), search, and change a stage in *Table* view
+- **Inbox:** open a conversation, *Take over*, type a reply (the AI pauses), then *Hand back to AI*
 - the moon/sun icon at the top right switches dark mode
+
+If a page says *Couldn't load …*, it shows what to do: usually start the backend, or run the seed.
 
 ### Database (optional)
 
@@ -177,6 +180,7 @@ The tables only exist after migrations have run (see *Database tables* below).
 | Backend tests | `api/` | `uv run pytest -v` |
 | Backend lint | `api/` | `uv run ruff check .` |
 | Backend auto-format | `api/` | `uv run ruff format .` |
+| Frontend tests (Vitest) | `web/` | `npm test` (or `npm run test:watch` while coding) |
 | Frontend lint | `web/` | `npm run lint` |
 | Frontend type check + production build | `web/` | `npm run build` |
 
@@ -241,10 +245,12 @@ hold secrets and are ignored by git.
 
 | Variable | Needed for | When |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | where the dashboard calls the API | when the dashboard is connected to the API |
+| `STAFFLY_API_URL` | where the dashboard's server calls the API | already set to `http://localhost:8000` |
+| `STAFFLY_DEV_TENANT_ID` | which business the dashboard acts as (development only, until login) | already set to the demo business |
 
-Anything starting with `NEXT_PUBLIC_` is built into the page code and visible to anyone, so
-**never put a secret in `web/.env.local`**.
+These are read only on the Next.js server, never in the browser: the browser talks to Next.js, and
+Next.js talks to the API. Anything starting with `NEXT_PUBLIC_` would be built into the page code and
+visible to anyone, so never put a secret in such a variable.
 
 After editing a settings file, restart that app (Ctrl + C, then start it again) so it reads the new values.
 
@@ -263,7 +269,7 @@ All commands run from `api/`:
 | Task | Command |
 |---|---|
 | Bring the database up to date (run after every `git pull`) | `uv run alembic upgrade head` |
-| Load the demo business (safe to repeat) | `uv run python -m scripts.seed` |
+| Load the demo business and sample leads (safe to repeat; samples are skipped once it has leads) | `uv run python -m scripts.seed` |
 | See which migration the database is on | `uv run alembic current` |
 | After changing `app/db/models.py`: create a migration | `uv run alembic revision --autogenerate -m "what changed"` |
 | Check models and migrations match | `uv run alembic check` |

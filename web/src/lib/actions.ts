@@ -1,0 +1,75 @@
+"use server";
+
+// Server Actions: the browser calls these, they call the API with the business's credentials.
+// Each returns a small result object instead of throwing, so forms can show the API's message.
+
+import { refresh } from "next/cache";
+import { api } from "./api";
+import { ApiError } from "./api-client";
+import type { ConversationStatus, LeadScore, LeadStage } from "./types";
+
+export type ActionResult = { ok: true; error?: undefined } | { ok: false; error: string };
+
+const STAGES: LeadStage[] = ["new", "qualified", "visit_booked", "negotiation", "won", "lost"];
+const SCORES: LeadScore[] = ["hot", "warm", "cold"];
+const STATUSES: ConversationStatus[] = ["ai_handling", "needs_human", "human_handling", "closed"];
+
+async function run(mutation: () => Promise<unknown>): Promise<ActionResult> {
+  try {
+    await mutation();
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    throw error;
+  }
+  refresh(); // re-render the page with fresh data
+  return { ok: true };
+}
+
+function text(form: FormData, key: string): string | undefined {
+  const value = form.get(key);
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
+  return allowed.includes(value as T) ? (value as T) : undefined;
+}
+
+export async function createLeadAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const source = text(form, "source");
+  if (!source) return { ok: false, error: "Choose where the lead came from." };
+  if (!text(form, "phone") && !text(form, "email")) {
+    return { ok: false, error: "Enter a phone number or an email." };
+  }
+  return run(() =>
+    api.createLead({
+      name: text(form, "name") ?? null,
+      phone: text(form, "phone") ?? null,
+      email: text(form, "email") ?? null,
+      source,
+      score: oneOf(text(form, "score"), SCORES),
+    }),
+  );
+}
+
+export async function updateLeadStageAction(leadId: string, stage: LeadStage): Promise<ActionResult> {
+  if (!oneOf(stage, STAGES)) return { ok: false, error: "Unknown stage." };
+  return run(() => api.updateLead(leadId, { stage }));
+}
+
+export async function sendReplyAction(
+  conversationId: string,
+  _previous: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const message = text(form, "text");
+  if (!message) return { ok: false, error: "Type a message first." };
+  return run(() => api.sendReply(conversationId, message));
+}
+
+export async function setConversationStatusAction(
+  conversationId: string,
+  status: ConversationStatus,
+): Promise<ActionResult> {
+  if (!oneOf(status, STATUSES)) return { ok: false, error: "Unknown status." };
+  return run(() => api.updateConversation(conversationId, { status }));
+}

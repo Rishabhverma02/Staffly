@@ -10,6 +10,8 @@ export interface IndustryTemplate {
   qualificationFields: { key: string; label: string }[];
   stageLabels: Record<LeadStage, string>;
   bookingNoun: string; // "site visit", "counselling call", ...
+  bookingsLabel: string; // overview tile, e.g. "Site visits booked"
+  leadSources: string[]; // choices when adding a lead by hand
 }
 
 export const realEstateTemplate: IndustryTemplate = {
@@ -31,6 +33,8 @@ export const realEstateTemplate: IndustryTemplate = {
     lost: "Lost",
   },
   bookingNoun: "site visit",
+  bookingsLabel: "Site visits booked",
+  leadSources: ["Meta Lead Ad", "Portal email", "Website form", "Website chat", "Referral", "Walk-in", "Phone call"],
 };
 
 export const activeTemplate = realEstateTemplate;

@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.api.routes import approvals, conversations, health, leads, tenant, webhooks
+from app.api.routes import approvals, conversations, health, leads, stats, tenant, webhooks
 from app.core.config import get_settings
 from app.services.errors import ServiceError
 
@@ -34,4 +34,5 @@ app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
 app.include_router(tenant.router, prefix="/v1/tenant", tags=["tenant"])
 app.include_router(leads.router, prefix="/v1/leads", tags=["leads"])
 app.include_router(conversations.router, prefix="/v1/conversations", tags=["conversations"])
+app.include_router(stats.router, prefix="/v1/stats", tags=["stats"])
 app.include_router(approvals.router, prefix="/v1/approvals", tags=["approvals"])

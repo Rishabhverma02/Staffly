@@ -1,13 +1,7 @@
-// Mock data for the UI until the FastAPI backend is running. All names and numbers are fictional.
-import type {
-  Approval,
-  Conversation,
-  DailyCount,
-  EvalRun,
-  KnowledgeDoc,
-  Lead,
-  Trace,
-} from "./types";
+// Sample data for the screens whose API isn't built yet. All names and numbers are fictional.
+// Leads, conversations and overview numbers come from the API; each export here is replaced by its
+// checkpoint: approvals (CP8), knowledge base (CP6), traces (CP4), evals (CP10), workspace (Phase 3).
+import type { Approval, EvalRun, KnowledgeDoc, Trace } from "./types";
 
 export const workspace = {
   name: "Sharma Realty",
@@ -16,260 +10,11 @@ export const workspace = {
   aiSpendCapInr: 6000,
 };
 
-export const leads: Lead[] = [
-  {
-    id: "L-1042",
-    name: "Rohan Mehta",
-    phone: "+91 98•••• 4410",
-    channel: "whatsapp",
-    source: "Meta Lead Ad",
-    stage: "visit_booked",
-    score: "hot",
-    qualification: { budget: "₹85L – 1Cr", location: "Baner, Pune", config: "3 BHK", timeline: "Within 3 months", purpose: "Self use" },
-    firstReplySeconds: 14,
-    lastActivity: "4m ago",
-    owner: "Staffly AI",
-  },
-  {
-    id: "L-1041",
-    name: "Priya Nair",
-    phone: "+91 97•••• 2281",
-    channel: "whatsapp",
-    source: "Portal email",
-    stage: "negotiation",
-    score: "hot",
-    qualification: { budget: "₹1.2Cr", location: "Wakad, Pune", config: "3 BHK", timeline: "Immediate", purpose: "Self use" },
-    firstReplySeconds: 22,
-    lastActivity: "12m ago",
-    owner: "Anil (Broker)",
-  },
-  {
-    id: "L-1040",
-    name: "Imran Shaikh",
-    phone: "+91 99•••• 7302",
-    channel: "whatsapp",
-    source: "Website form",
-    stage: "qualified",
-    score: "warm",
-    qualification: { budget: "₹60L", location: "Hinjewadi, Pune", config: "2 BHK", timeline: "6 months", purpose: "Investment" },
-    firstReplySeconds: 9,
-    lastActivity: "38m ago",
-    owner: "Staffly AI",
-  },
-  {
-    id: "L-1039",
-    name: "Sneha Kulkarni",
-    phone: "+91 90•••• 1187",
-    channel: "email",
-    source: "Portal email",
-    stage: "new",
-    score: "warm",
-    qualification: { location: "Kharadi, Pune", config: "2 BHK" },
-    firstReplySeconds: 31,
-    lastActivity: "1h ago",
-    owner: "Staffly AI",
-  },
-  {
-    id: "L-1038",
-    name: "Vikram Singh",
-    phone: "+91 98•••• 0093",
-    channel: "whatsapp",
-    source: "Meta Lead Ad",
-    stage: "new",
-    score: "cold",
-    qualification: { budget: "Not shared" },
-    firstReplySeconds: 11,
-    lastActivity: "2h ago",
-    owner: "Staffly AI",
-  },
-  {
-    id: "L-1037",
-    name: "Ananya Iyer",
-    phone: "+91 96•••• 5520",
-    channel: "whatsapp",
-    source: "Referral",
-    stage: "won",
-    score: "hot",
-    qualification: { budget: "₹95L", location: "Balewadi, Pune", config: "3 BHK", timeline: "Immediate", purpose: "Self use" },
-    firstReplySeconds: 17,
-    lastActivity: "Yesterday",
-    owner: "Anil (Broker)",
-  },
-  {
-    id: "L-1036",
-    name: "Karan Malhotra",
-    phone: "+91 88•••• 6614",
-    channel: "web",
-    source: "Website chat",
-    stage: "qualified",
-    score: "warm",
-    qualification: { budget: "₹70L", location: "Aundh, Pune", config: "2 BHK", timeline: "3–6 months", purpose: "Self use" },
-    firstReplySeconds: 6,
-    lastActivity: "Yesterday",
-    owner: "Staffly AI",
-  },
-  {
-    id: "L-1035",
-    name: "Deepa Joshi",
-    phone: "+91 93•••• 4478",
-    channel: "whatsapp",
-    source: "Meta Lead Ad",
-    stage: "lost",
-    score: "cold",
-    qualification: { budget: "₹40L", location: "Baner, Pune", config: "1 BHK", purpose: "Investment" },
-    firstReplySeconds: 19,
-    lastActivity: "2d ago",
-    owner: "Staffly AI",
-  },
-  {
-    id: "L-1034",
-    name: "Arjun Reddy",
-    phone: "+91 91•••• 3307",
-    channel: "email",
-    source: "Portal email",
-    stage: "visit_booked",
-    score: "warm",
-    qualification: { budget: "₹1Cr", location: "Wakad, Pune", config: "3 BHK", timeline: "6 months", purpose: "Self use" },
-    firstReplySeconds: 27,
-    lastActivity: "2d ago",
-    owner: "Staffly AI",
-  },
-];
-
-export const conversations: Conversation[] = [
-  {
-    id: "C-881",
-    leadId: "L-1042",
-    channel: "whatsapp",
-    language: "hinglish",
-    status: "ai_handling",
-    unread: 0,
-    preview: "Done! Saturday 11 AM site visit confirmed ✅",
-    time: "4m",
-    traceId: "T-5521",
-    messages: [
-      { id: "m1", role: "customer", text: "Hi, Baner wale project ka 3BHK ka price kya hai?", time: "10:31" },
-      {
-        id: "m2",
-        role: "agent",
-        agent: "support",
-        text: "Namaste Rohan ji! Skyline Residency, Baner mein 3 BHK (1,240 sq ft) ₹92L se start hota hai, all-inclusive. Possession Dec 2027 hai aur project RERA registered hai.",
-        time: "10:31",
-        citations: [
-          { docId: "D-1", docName: "Skyline Residency price sheet.pdf", snippet: "3 BHK · 1,240 sq ft · ₹92,00,000 all-inclusive" },
-          { docId: "D-3", docName: "RERA & possession FAQ", snippet: "Possession: December 2027 · RERA P52100045123" },
-        ],
-      },
-      { id: "m3", role: "customer", text: "Budget 85L–1Cr hai. Weekend pe dekh sakte hain?", time: "10:33" },
-      {
-        id: "m4",
-        role: "agent",
-        agent: "scheduler",
-        text: "Bilkul! Saturday ko 11 AM ya 4 PM slot free hai. Kaunsa time theek rahega?",
-        time: "10:33",
-      },
-      { id: "m5", role: "customer", text: "11 AM", time: "10:35" },
-      {
-        id: "m6",
-        role: "agent",
-        agent: "scheduler",
-        text: "Done! Saturday 11 AM site visit confirmed ✅ Anil ji aapko site par milenge. Location pin bhej raha hoon.",
-        time: "10:35",
-      },
-    ],
-  },
-  {
-    id: "C-880",
-    leadId: "L-1041",
-    channel: "whatsapp",
-    language: "en",
-    status: "needs_human",
-    unread: 2,
-    preview: "Can you do 1.15 if I book this week?",
-    time: "12m",
-    traceId: "T-5520",
-    messages: [
-      { id: "m1", role: "customer", text: "Loved the Wakad flat. Is there any flexibility on the 1.2Cr price?", time: "10:18" },
-      {
-        id: "m2",
-        role: "agent",
-        agent: "sales",
-        text: "Glad you liked it, Priya! Pricing changes need approval from our team. Let me check what's possible and get back to you shortly.",
-        time: "10:18",
-      },
-      { id: "m3", role: "customer", text: "Can you do 1.15 if I book this week?", time: "10:22" },
-      { id: "m4", role: "system", text: "Discount request sent for approval (₹5L, 4.2%).", time: "10:22" },
-    ],
-  },
-  {
-    id: "C-879",
-    leadId: "L-1040",
-    channel: "whatsapp",
-    language: "hi",
-    status: "ai_handling",
-    unread: 1,
-    preview: "किराये का अनुमानित रिटर्न कितना होगा?",
-    time: "38m",
-    messages: [
-      { id: "m1", role: "customer", text: "हिंजेवाड़ी में 2BHK इन्वेस्टमेंट के लिए देख रहा हूँ।", time: "09:52" },
-      {
-        id: "m2",
-        role: "agent",
-        agent: "sales",
-        text: "ज़रूर इमरान जी! आपका बजट लगभग कितना है, और आप कब तक खरीदना चाहते हैं?",
-        time: "09:52",
-      },
-      { id: "m3", role: "customer", text: "60 लाख, 6 महीने में। किराये का अनुमानित रिटर्न कितना होगा?", time: "09:55" },
-    ],
-  },
-  {
-    id: "C-878",
-    leadId: "L-1039",
-    channel: "email",
-    language: "en",
-    status: "ai_handling",
-    unread: 0,
-    preview: "Sharing the Kharadi 2 BHK brochure and floor plans…",
-    time: "1h",
-    messages: [
-      { id: "m1", role: "customer", text: "Interested in 2 BHK options in Kharadi. Please share details.", time: "09:10" },
-      {
-        id: "m2",
-        role: "agent",
-        agent: "support",
-        text: "Hi Sneha, sharing the Kharadi 2 BHK brochure and floor plans. What budget range are you considering?",
-        time: "09:11",
-        citations: [{ docId: "D-2", docName: "Kharadi Heights brochure.pdf", snippet: "2 BHK · 890–960 sq ft · from ₹68L" }],
-      },
-    ],
-  },
-  {
-    id: "C-877",
-    leadId: "L-1038",
-    channel: "whatsapp",
-    language: "hinglish",
-    status: "ai_handling",
-    unread: 0,
-    preview: "Koi baat nahi! Jab time ho tab batana 🙂",
-    time: "2h",
-    messages: [
-      { id: "m1", role: "customer", text: "Ad dekha tha. Abhi bas explore kar raha hoon", time: "08:40" },
-      {
-        id: "m2",
-        role: "agent",
-        agent: "sales",
-        text: "Koi baat nahi! Jab time ho tab batana 🙂 Kya main aapko new launches ka weekly update bhej sakta hoon?",
-        time: "08:40",
-      },
-    ],
-  },
-];
-
 export const approvals: Approval[] = [
   {
     id: "A-311",
     kind: "discount",
-    leadId: "L-1041",
+    leadName: "Priya Nair",
     requestedBy: "sales",
     summary: "₹5L discount on Wakad 3 BHK (₹1.2Cr → ₹1.15Cr)",
     reason: "Hot lead, ready to book this week. Visited site twice. Discount is 4.2%, above the 2% auto-approve limit.",
@@ -281,7 +26,7 @@ export const approvals: Approval[] = [
   {
     id: "A-310",
     kind: "booking",
-    leadId: "L-1034",
+    leadName: "Arjun Reddy",
     requestedBy: "scheduler",
     summary: "Site visit on Sunday 10 AM, outside working hours",
     reason: "The customer asked for Sunday. The calendar marks Sunday as off for Anil.",
@@ -293,7 +38,7 @@ export const approvals: Approval[] = [
   {
     id: "A-309",
     kind: "outbound_message",
-    leadId: "L-1035",
+    leadName: "Deepa Joshi",
     requestedBy: "sales",
     summary: "Re-engage a lost lead with the new 1 BHK launch",
     reason: "Lead went cold 30 days ago. The new launch matches the original budget.",
@@ -305,7 +50,7 @@ export const approvals: Approval[] = [
   {
     id: "A-305",
     kind: "booking",
-    leadId: "L-1037",
+    leadName: "Ananya Iyer",
     requestedBy: "scheduler",
     summary: "Second visit with family on Saturday",
     reason: "Customer asked to bring family. Slot conflicts with another visit by 15 minutes.",
@@ -369,47 +114,3 @@ export const evalRuns: EvalRun[] = [
   { id: "E-10", promptVersion: "sales-v5", date: "Nov 22", cases: 110, passed: 88, avgCostInr: 0.44, p50LatencyMs: 2420, note: "Router split into intents" },
   { id: "E-09", promptVersion: "sales-v4", date: "Nov 15", cases: 110, passed: 79, avgCostInr: 0.52, p50LatencyMs: 2810, note: "Baseline single agent" },
 ];
-
-export const leadsPerDay: DailyCount[] = [
-  { day: "Nov 21", value: 18 }, { day: "Nov 22", value: 24 }, { day: "Nov 23", value: 31 },
-  { day: "Nov 24", value: 22 }, { day: "Nov 25", value: 19 }, { day: "Nov 26", value: 27 },
-  { day: "Nov 27", value: 29 }, { day: "Nov 28", value: 35 }, { day: "Nov 29", value: 41 },
-  { day: "Nov 30", value: 38 }, { day: "Dec 1", value: 26 }, { day: "Dec 2", value: 30 },
-  { day: "Dec 3", value: 33 }, { day: "Dec 4", value: 21 },
-];
-
-/** Last 30 days, by stage reached. */
-export const funnel = [
-  { stage: "New leads", value: 412 },
-  { stage: "Qualified", value: 248 },
-  { stage: "Visit booked", value: 96 },
-  { stage: "Negotiation", value: 41 },
-  { stage: "Won", value: 18 },
-];
-
-export const kpis = [
-  {
-    label: "New leads today",
-    value: "21",
-    delta: { text: "−36%", direction: "down", good: false, label: "vs yesterday" },
-  },
-  {
-    label: "Median first reply",
-    value: "18s",
-    delta: { text: "from ~4h", direction: "down", good: true, label: "before Staffly" },
-  },
-  {
-    label: "Leads qualified",
-    value: "60%",
-    delta: { text: "+6 pts", direction: "up", good: true, label: "vs last month" },
-  },
-  {
-    label: "Site visits booked",
-    value: "96",
-    delta: { text: "+22%", direction: "up", good: true, label: "vs last month" },
-  },
-] as const;
-
-export function leadById(id: string) {
-  return leads.find((l) => l.id === id);
-}

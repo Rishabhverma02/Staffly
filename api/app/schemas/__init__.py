@@ -14,6 +14,7 @@ from app.schemas.conversations import (
     MessageRole,
 )
 from app.schemas.leads import LeadCreate, LeadOut, LeadScore, LeadStage, LeadUpdate, normalize_phone
+from app.schemas.stats import DailyCount, FunnelStep, OverviewStats
 from app.schemas.tenant import TenantOut
 
 __all__ = [
@@ -27,6 +28,8 @@ __all__ = [
     "ConversationOut",
     "ConversationStatus",
     "ConversationUpdate",
+    "DailyCount",
+    "FunnelStep",
     "Language",
     "LeadCreate",
     "LeadOut",
@@ -37,6 +40,7 @@ __all__ = [
     "MessageCreate",
     "MessageOut",
     "MessageRole",
+    "OverviewStats",
     "Page",
     "TenantOut",
     "normalize_phone",

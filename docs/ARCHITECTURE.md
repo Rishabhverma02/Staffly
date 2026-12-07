@@ -48,8 +48,9 @@ Anything risky goes to a person for approval first.
 
 | Path | What it holds |
 |---|---|
-| `web/` | Next.js 16 dashboard (App Router, Tailwind v4). Runs on mock data until the API is live. |
-| `web/src/lib/types.ts` | Frontend domain types. Kept in step with `api/app/schemas.py`. |
+| `web/` | Next.js 16 dashboard (App Router, Tailwind v4). Server Components read the API; Server Actions write to it. |
+| `web/src/lib/types.ts` | Frontend domain types. Kept in step with `api/app/schemas/`. |
+| `web/src/lib/api.ts`, `actions.ts` | Server-only API client and the Server Actions the browser calls. The business ID never reaches the browser. |
 | `web/src/lib/template.ts` | The active industry template on the frontend. |
 | `api/app/api/routes/` | HTTP endpoints: webhooks, leads, approvals, health. |
 | `api/app/agents/` | LangGraph state, nodes and graph wiring. |

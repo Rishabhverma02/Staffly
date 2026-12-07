@@ -8,11 +8,11 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { approvals, conversations } from "@/lib/mock-data";
+import { approvals } from "@/lib/mock-data";
 
 export const navItems = [
   { href: "/", label: "Overview", Icon: LayoutDashboard },
-  { href: "/inbox", label: "Inbox", Icon: Inbox, count: conversations.reduce((n, c) => n + c.unread, 0) },
+  { href: "/inbox", label: "Inbox", Icon: Inbox },
   { href: "/leads", label: "Leads", Icon: Users },
   { href: "/approvals", label: "Approvals", Icon: ShieldCheck, count: approvals.filter((a) => a.status === "pending").length },
   { href: "/knowledge", label: "Knowledge base", Icon: BookOpen },

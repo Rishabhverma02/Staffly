@@ -1,14 +1,20 @@
 import { AlertTriangle, ArrowRight, CalendarCheck, MessageSquareReply, ShieldCheck, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { FunnelBars } from "@/components/charts/funnel-bars";
-import { LineChart } from "@/components/charts/line-chart";
-import { StatTile } from "@/components/charts/stat-tile";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { AgentBadge } from "@/components/domain-badges";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { OverviewNumbers } from "@/components/overview/overview-numbers";
+import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { approvals, conversations, funnel, kpis, leadById, leadsPerDay } from "@/lib/mock-data";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
+import { ApiError } from "@/lib/api-client";
+import { approvals } from "@/lib/mock-data";
 import type { AgentName } from "@/lib/types";
 
+// Sample until the agents run for real (CP4) and approvals exist (CP8).
 const activity: { agent: AgentName; text: string; time: string; Icon: typeof UserPlus }[] = [
   { agent: "scheduler", text: "Booked a site visit for Rohan Mehta, Sat 11 AM", time: "4m", Icon: CalendarCheck },
   { agent: "sales", text: "Asked for approval of a ₹5L discount for Priya Nair", time: "12m", Icon: ShieldCheck },
@@ -17,64 +23,41 @@ const activity: { agent: AgentName; text: string; time: string; Icon: typeof Use
 ];
 
 export default function OverviewPage() {
-  const pending = approvals.filter((a) => a.status === "pending");
-  const needsHuman = conversations.filter((c) => c.status === "needs_human");
-
   return (
     <>
-      <PageHeader title="Overview" description="How Staffly is handling your leads. Last updated just now." />
-
-      <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map((k) => (
-          <StatTile key={k.label} label={k.label} value={k.value} delta={k.delta} />
-        ))}
-      </section>
-
-      <section className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title="New leads per day" description="Last 14 days, all channels" />
-          <CardBody>
-            <LineChart data={leadsPerDay} unit="leads" label="New leads per day over the last 14 days" />
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Lead funnel" description="Last 30 days, by furthest stage reached" />
-          <CardBody>
-            <FunnelBars data={funnel} />
-            <p className="mt-4 text-xs text-muted">
-              <span className="tabular font-medium text-fg">23%</span> of leads reach a site visit. This is the main
-              number to improve.
-            </p>
-          </CardBody>
-        </Card>
-      </section>
-
+      <PageHeader title="Overview" description="How Staffly is handling your leads." />
+      <Suspense fallback={<NumbersSkeleton />}>
+        <Numbers />
+      </Suspense>
       <section className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader
-            title="Needs your attention"
-            description={`${pending.length} ${pending.length === 1 ? "approval" : "approvals"} · ${needsHuman.length} ${needsHuman.length === 1 ? "chat" : "chats"} waiting for a person`}
+            title="Approvals waiting"
+            description="Risky actions the AI is not allowed to take alone"
             action={
               <Link href="/approvals" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
                 All approvals <ArrowRight className="size-3" />
               </Link>
             }
           />
+          <SampleNote />
           <ul className="divide-y divide-border px-5 py-2">
-            {pending.map((a) => (
-              <li key={a.id} className="flex items-start gap-3 py-3">
-                <AlertTriangle
-                  className={a.risk === "high" ? "mt-0.5 size-4 text-critical" : "mt-0.5 size-4 text-warning"}
-                  aria-label={`${a.risk} risk`}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">{a.summary}</p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {leadById(a.leadId)?.name} · {a.time}
-                  </p>
-                </div>
-              </li>
-            ))}
+            {approvals
+              .filter((a) => a.status === "pending")
+              .map((a) => (
+                <li key={a.id} className="flex items-start gap-3 py-3">
+                  <AlertTriangle
+                    className={a.risk === "high" ? "mt-0.5 size-4 text-critical" : "mt-0.5 size-4 text-warning"}
+                    aria-label={`${a.risk} risk`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">{a.summary}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {a.leadName} · {a.time}
+                    </p>
+                  </div>
+                </li>
+              ))}
           </ul>
         </Card>
 
@@ -88,6 +71,7 @@ export default function OverviewPage() {
               </Link>
             }
           />
+          <SampleNote />
           <ul className="divide-y divide-border px-5 py-2">
             {activity.map((a) => (
               <li key={a.text} className="flex items-start gap-3 py-3">
@@ -105,5 +89,36 @@ export default function OverviewPage() {
         </Card>
       </section>
     </>
+  );
+}
+
+function SampleNote() {
+  return (
+    <p className="px-5 pt-2">
+      <Badge>Sample data</Badge>
+    </p>
+  );
+}
+
+async function Numbers() {
+  await connection();
+  const stats = await loadOrError(() => api.overviewStats());
+  if (stats instanceof ApiError) return <ApiErrorNotice error={stats} what="the overview" />;
+  return <OverviewNumbers stats={stats} />;
+}
+
+function NumbersSkeleton() {
+  return (
+    <div role="status" aria-label="Loading overview">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-24" />
+        ))}
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Skeleton className="h-80 lg:col-span-2" />
+        <Skeleton className="h-80" />
+      </div>
+    </div>
   );
 }

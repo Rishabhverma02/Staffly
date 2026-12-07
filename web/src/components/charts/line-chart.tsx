@@ -6,7 +6,9 @@ import type { DailyCount } from "@/lib/types";
 const HEIGHT = 220;
 const PAD = { top: 16, right: 40, bottom: 28, left: 36 };
 
-function niceMax(max: number) {
+/** Top of the y-axis: a round number at or above `max`, never 0 (an all-zero series still draws). */
+export function niceMax(max: number) {
+  if (max <= 0) return 2;
   const step = max <= 10 ? 2 : max <= 50 ? 10 : max <= 100 ? 20 : 50;
   return Math.ceil(max / step) * step;
 }

@@ -1,64 +1,110 @@
-// Domain types shared by the dashboard. They mirror the API schemas in api/app/schemas,
-// so swapping mock data for real fetches later does not change any component.
+// Domain types shared by the dashboard.
+// The API types mirror api/app/schemas exactly (JSON fields are camelCase); keep the two in step.
 
 export type Channel = "whatsapp" | "email" | "web";
 export type Language = "en" | "hi" | "hinglish";
 export type AgentName = "router" | "sales" | "support" | "scheduler";
 
-export type LeadStage =
-  | "new"
-  | "qualified"
-  | "visit_booked"
-  | "negotiation"
-  | "won"
-  | "lost";
-
+export type LeadStage = "new" | "qualified" | "visit_booked" | "negotiation" | "won" | "lost";
 export type LeadScore = "hot" | "warm" | "cold";
+
+// ---- API: leads ------------------------------------------------------------------------------------
 
 export interface Lead {
   id: string;
-  name: string;
-  phone: string;
-  channel: Channel;
+  name: string | null;
+  phone: string | null; // E.164, e.g. +919876543210
+  email: string | null;
   source: string; // e.g. "Meta Lead Ad", "Portal email", "Website form"
   stage: LeadStage;
   score: LeadScore;
   /** Industry-specific qualification answers, defined by the workspace's template. */
   qualification: Record<string, string>;
-  firstReplySeconds: number;
-  lastActivity: string;
-  owner: string;
+  firstReplySeconds: number | null;
+  ownerUserId: string | null;
+  createdAt: string; // ISO date-time
+  updatedAt: string;
 }
 
+export interface LeadCreate {
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  source: string;
+  stage?: LeadStage;
+  score?: LeadScore;
+  qualification?: Record<string, string>;
+}
+
+export type LeadUpdate = Partial<Omit<LeadCreate, "qualification">> & {
+  qualification?: Record<string, string | null>; // merged; null removes a key
+};
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+// ---- API: conversations ----------------------------------------------------------------------------
+
+// ai_handling: the AI replies. needs_human: the AI asked for a person.
+// human_handling: a person took over and the AI is paused. closed: finished.
+export type ConversationStatus = "ai_handling" | "needs_human" | "human_handling" | "closed";
+export type MessageRole = "customer" | "agent" | "human" | "system";
+
 export interface Citation {
-  docId: string;
   docName: string;
   snippet: string;
 }
 
 export interface Message {
   id: string;
-  role: "customer" | "agent" | "human" | "system";
-  agent?: AgentName;
+  role: MessageRole;
+  agent: AgentName | null;
   text: string;
-  time: string;
-  citations?: Citation[];
+  citations: Citation[] | null;
+  createdAt: string;
 }
 
-export type ConversationStatus = "ai_handling" | "needs_human" | "closed";
+export interface LeadSummary {
+  id: string;
+  name: string | null;
+  phone: string | null;
+}
 
 export interface Conversation {
   id: string;
   leadId: string;
   channel: Channel;
-  language: Language;
+  language: Language | null;
   status: ConversationStatus;
-  unread: number;
-  preview: string;
-  time: string;
-  messages: Message[];
-  traceId?: string;
+  createdAt: string;
+  updatedAt: string;
+  lead: LeadSummary;
+  lastMessage: Message | null;
 }
+
+export interface ConversationDetail extends Conversation {
+  messages: Message[];
+}
+
+// ---- API: stats ------------------------------------------------------------------------------------
+
+export interface OverviewStats {
+  newLeadsToday: number;
+  newLeadsYesterday: number;
+  leadsLast30Days: number;
+  medianFirstReplySeconds: number | null;
+  qualifiedRate: number | null; // 0..1
+  visitsBooked: number;
+  needsHuman: number;
+  leadsPerDay: { day: string; value: number }[]; // day is YYYY-MM-DD in India time
+  funnel: { stage: LeadStage; value: number }[];
+}
+
+// ---- Not on the API yet: sample data until their checkpoints ---------------------------------------
 
 export type ApprovalKind = "discount" | "refund" | "booking" | "outbound_message";
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -66,7 +112,7 @@ export type ApprovalStatus = "pending" | "approved" | "rejected";
 export interface Approval {
   id: string;
   kind: ApprovalKind;
-  leadId: string;
+  leadName: string;
   requestedBy: AgentName;
   summary: string;
   reason: string;
@@ -120,7 +166,8 @@ export interface EvalRun {
   note: string;
 }
 
+/** A point on the line chart: `day` is the label shown, e.g. "Dec 7". */
 export interface DailyCount {
-  day: string; // short label, e.g. "Nov 21"
+  day: string;
   value: number;
 }
