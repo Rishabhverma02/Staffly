@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
     whatsapp_app_secret: str = ""
 
+    # Google Calendar (optional): visits are copied to the business's calendar, and its busy times
+    # block visit slots. An OAuth client from Google Cloud; see docs/GETTING_STARTED.md.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:8000/v1/integrations/google/callback"
+    web_url: str = "http://localhost:3000"  # where Google sends the person back to after connecting
+    # Encrypts stored Google tokens. Empty = derived from JWT_SECRET (changing that then means reconnecting).
+    token_encryption_key: str = ""
+
     # Observability
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""

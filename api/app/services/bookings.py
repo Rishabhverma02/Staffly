@@ -33,6 +33,7 @@ from app.schemas.bookings import (
     VisitHoursSettings,
     VisitHoursUpdate,
 )
+from app.services import calendar_sync
 from app.services.errors import Conflict, Invalid, NotFound
 
 Change = Literal["moved", "cancelled"]
@@ -80,10 +81,12 @@ async def _booked_starts(scope: TenantScope, hours: VisitHours, at: datetime, ex
 
 
 async def free(scope: TenantScope, *, exclude: UUID | None = None) -> tuple[VisitHours, list[datetime]]:
-    """The visit hours and the slots still free. `exclude`: a visit being moved doesn't block itself."""
+    """The visit hours and the slots still free: not full, and not busy in the business's Google
+    Calendar if one is connected. `exclude`: a visit being moved doesn't block itself."""
     hours = visit_settings(scope.tenant).to_hours()
     at = now()
-    return hours, free_slots(hours, await _booked_starts(scope, hours, at, exclude), at)
+    busy = await calendar_sync.busy(scope, at, at + timedelta(days=hours.days_ahead + 1), hours.tz)
+    return hours, free_slots(hours, await _booked_starts(scope, hours, at, exclude), at, busy)
 
 
 async def availability(scope: TenantScope) -> Availability:
@@ -186,6 +189,7 @@ async def book(
     _visit_booked(lead)
     await scope.session.flush()
     await scope.session.refresh(booking)
+    await _push(scope, booking)
     return booking
 
 
@@ -197,6 +201,7 @@ async def move(scope: TenantScope, booking: Booking, slot: str, *, by: Literal["
     booking.updated_at = now()
     await scope.session.flush()
     await scope.session.refresh(booking)
+    await _push(scope, booking)
     return booking
 
 
@@ -205,7 +210,13 @@ async def cancel(scope: TenantScope, booking: Booking) -> Booking:
     booking.updated_at = now()
     await scope.session.flush()
     await scope.session.refresh(booking)
+    await _push(scope, booking)
     return booking
+
+
+async def _push(scope: TenantScope, booking: Booking) -> None:
+    """Copy the visit to the business's Google Calendar, if connected. Never fails the booking."""
+    await calendar_sync.push(scope, booking, timezone=visit_settings(scope.tenant).timezone)
 
 
 # ---- For the dashboard -----------------------------------------------------------------------------
@@ -302,4 +313,6 @@ async def update_by_team(
     booking.updated_at = now()
     await scope.session.flush()
     await scope.session.refresh(booking)
+    if fields & {"status", "note", "project_id"}:  # a new time was already copied by move()
+        await _push(scope, booking)
     return booking, change, before

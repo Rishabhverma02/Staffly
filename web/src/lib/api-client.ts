@@ -7,6 +7,7 @@ import type {
   Booking,
   BookingStatus,
   BookingUpdate,
+  CalendarStatus,
   Channel,
   Conversation,
   ConversationDetail,
@@ -158,6 +159,9 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
     bookingAvailability: () => request<Availability>("GET", "/v1/bookings/availability"),
     updateBooking: (id: string, body: BookingUpdate) =>
       request<Booking>("PATCH", `/v1/bookings/${encodeURIComponent(id)}`, { body }),
+    getCalendarStatus: () => request<CalendarStatus>("GET", "/v1/integrations/google"),
+    connectCalendar: () => request<{ url: string }>("POST", "/v1/integrations/google/connect"),
+    disconnectCalendar: () => request<void>("DELETE", "/v1/integrations/google"),
     getVisitHours: () => request<VisitHours>("GET", "/v1/tenant/visit-hours"),
     updateVisitHours: (body: Partial<VisitHours>) =>
       request<VisitHours>("PATCH", "/v1/tenant/visit-hours", { body }),

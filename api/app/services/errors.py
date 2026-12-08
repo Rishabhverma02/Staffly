@@ -19,3 +19,9 @@ class Conflict(ServiceError):
 
 class Invalid(ServiceError):
     status_code = 422
+
+
+class Unavailable(ServiceError):
+    """Something the request needs isn't set up or can't be reached right now."""
+
+    status_code = 503

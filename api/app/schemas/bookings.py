@@ -133,3 +133,18 @@ class FreeSlot(APIModel):
 class Availability(APIModel):
     hours: str  # "every day, 10:00–19:00"
     slots: list[FreeSlot]
+
+
+class CalendarStatus(APIModel):
+    """The business's Google Calendar connection, for Settings."""
+
+    configured: bool  # the server has a Google OAuth client (GOOGLE_CLIENT_ID / SECRET)
+    connected: bool
+    account: str | None = None  # the Google account's email
+    calendar_id: str | None = None
+    last_error: str | None = None  # the latest problem copying visits or reading busy times
+    last_synced_at: datetime | None = None
+
+
+class ConnectUrl(APIModel):
+    url: str

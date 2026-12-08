@@ -22,6 +22,8 @@ const api = vi.hoisted(() => ({
   updateBooking: vi.fn(),
   bookingAvailability: vi.fn(),
   updateVisitHours: vi.fn(),
+  connectCalendar: vi.fn(),
+  disconnectCalendar: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 // Next's redirect() navigates by throwing; the fake throws too, so code after it can't run.
@@ -56,6 +58,8 @@ const {
   rescheduleVisitAction,
   setVisitStatusAction,
   updateVisitHoursAction,
+  connectCalendarAction,
+  disconnectCalendarAction,
 } = await import("./actions");
 
 function form(values: Record<string, string>) {
@@ -419,5 +423,26 @@ describe("visits", () => {
     expect(api.updateVisitHours).toHaveBeenCalledWith(hours);
     expect(await updateVisitHoursAction({ ...hours, days: [] })).toEqual({ ok: false, error: "Choose at least one day." });
     expect(api.updateVisitHours).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Google Calendar", () => {
+  it("sends the owner to Google's sign-in", async () => {
+    api.connectCalendar.mockResolvedValue({ url: "https://accounts.google.com/o/oauth2/v2/auth?state=s" });
+    await expect(connectCalendarAction()).rejects.toThrow("redirect:https://accounts.google.com/o/oauth2/v2/auth?state=s");
+  });
+
+  it("never redirects anywhere but Google, and shows the API's reason", async () => {
+    api.connectCalendar.mockResolvedValue({ url: "https://evil.example/login" });
+    expect(await connectCalendarAction()).toEqual({ ok: false, error: "Unexpected sign-in address." });
+    api.connectCalendar.mockRejectedValue(new ApiError(503, "Google Calendar isn't set up"));
+    expect(await connectCalendarAction()).toEqual({ ok: false, error: "Google Calendar isn't set up" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("disconnects", async () => {
+    api.disconnectCalendar.mockResolvedValue(undefined);
+    expect(await disconnectCalendarAction()).toEqual({ ok: true });
+    expect(refresh).toHaveBeenCalled();
   });
 });

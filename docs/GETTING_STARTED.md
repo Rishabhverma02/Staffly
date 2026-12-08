@@ -9,8 +9,9 @@ becomes `cp`.
 > default; see *Set up the AI* below). It answers from the documents in the knowledge base and shows which
 > one it used, recommends the business's own projects that fit each buyer (*How the AI sells*), and books
 > site visits into free slots of the business's visit hours (*How the AI books visits*). For anything not
-> in the documents it says a team member will confirm. Approvals and Evals still show sample data.
-> Google Calendar sync comes in checkpoint 7.5.
+> in the documents it says a team member will confirm. Visits can be copied to the business's Google
+> Calendar, whose busy times are then never offered (checkpoint 7.5; *Connect Google Calendar* below).
+> Approvals and Evals still show sample data.
 >
 > **After every `git pull`, run `uv run alembic upgrade head` in `api/`**: new checkpoints add tables.
 
@@ -188,6 +189,9 @@ This header only works in development; production refuses it.
 | `GET /v1/bookings/availability` | the free slots (`"slot": "2026-12-13 11:00"`, local time) and the visit hours in words |
 | `POST /v1/bookings` | the team books a visit: `{"leadId": "...", "slot": "2026-12-13 11:00"}` (any future time) |
 | `PATCH /v1/bookings/{id}` | move (`slot`), cancel or mark (`status`: `cancelled`, `done`, `no_show`), or add a `note`. With `"notifyCustomer": true` (the default) the AI writes to the customer about a new time or a cancellation |
+| `GET /v1/integrations/google` | the Google Calendar connection: `configured`, `connected`, `account`, `lastError`, `lastSyncedAt` |
+| `POST /v1/integrations/google/connect` | the Google sign-in address to send the owner to (`503` until `GOOGLE_CLIENT_ID` is set) |
+| `DELETE /v1/integrations/google` | disconnect; visits stay in Staffly and in the calendar |
 | `GET`/`PATCH /v1/tenant/visit-hours` | when visits can be booked: days (0 = Monday), `start`/`end`, `slotMinutes`, `visitsPerSlot`, `noticeHours`, `daysAhead` |
 
 Adding a document also reads it for projects: the upload's answer lists them in `projectsFound`.
@@ -224,6 +228,9 @@ data from the API (the backend must be running); Approvals and Evals still show 
   cancels. Once a visit's time has come, mark it *Done* or *No-show*. *Past* lists earlier visits.
 - **Settings → Visit hours:** the days and times visits can happen, how long each one takes, how many
   at the same time, and how far ahead customers can book. The AI only offers free times inside them.
+- **Settings → Google Calendar:** connect the team's calendar (see *Connect Google Calendar*). Then
+  book a visit in a test chat and it appears in Google Calendar; put a meeting in Google Calendar and
+  the AI stops offering that time (within a minute).
 - **Settings → AI assistant:** the name customers see, whether it speaks as a woman or a man (Hindi
   verbs change: "karti hoon" / "karta hoon"), tone and emojis. The next reply uses it.
 - **Agent traces:** every AI run with its steps, the model used, tokens and cost; *Trace* under an AI
@@ -406,6 +413,45 @@ the reply again; if it still can't, nothing is sent and the chat goes to a perso
 visit: …*). When the team moves or cancels a visit on the Visits page, the AI writes the message to the
 customer; if it can't, a note in the chat asks the team to tell them.
 
+### Connect Google Calendar (optional, free)
+
+Visits work without it. Connected, every visit the AI or the team books, moves or cancels is copied to
+the business's Google Calendar, and anything already in that calendar (a meeting, a day of leave)
+blocks those visit times, so the AI never offers them. Events marked *Free* ("show as available") don't
+block anything.
+
+One-time setup in Google Cloud (free; about 10 minutes):
+
+1. Open **https://console.cloud.google.com**, sign in, and create a project (top bar → *New project*,
+   name it *Staffly*).
+2. **APIs & Services → Library**: search *Google Calendar API* and click **Enable**.
+3. **Google Auth Platform** (or *OAuth consent screen*): click *Get started*. App name *Staffly*, your
+   email as support email; **Audience: External**; your email as contact; agree and create.
+4. **Audience → Test users → Add users**: add the Google account whose calendar the team uses. Only
+   test users can connect while the app is in *Testing*.
+5. **Clients → Create client**: type **Web application**, name *Staffly local*. Under **Authorized
+   redirect URIs** add exactly `http://localhost:8000/v1/integrations/google/callback`. Create.
+6. Copy the **Client ID** and **Client secret** into `api/.env`, then restart the API:
+
+```
+GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-...
+```
+
+7. In the dashboard, **Settings → Google Calendar → Connect Google Calendar**. Google says *Google
+   hasn't verified this app*: click **Continue** (it's your own app), allow access to the calendar,
+   and you're back in Settings with *Connected* and how many upcoming visits were copied.
+
+> **Testing mode signs you out every 7 days.** Google only keeps a *Testing* app's access for a week.
+> When it ends, Settings shows *Google signed Staffly out of the calendar* with a **Connect again**
+> button; visits keep working meanwhile. For real customers the app is *published*, which needs
+> Google's (free) verification of the calendar permission; that comes with going live.
+
+Staffly asks only to see and change events (`calendar.events`) plus the account's email. Tokens are
+stored encrypted (`TOKEN_ENCRYPTION_KEY`, or one derived from `JWT_SECRET`). Change visits on the
+Visits page, not in Google: Staffly is the source of truth, and an event deleted in Google is made
+again at the visit's next change.
+
 ### Knowledge base search
 
 Documents are split into passages, and each passage is turned into numbers (an *embedding*) that
@@ -473,6 +519,12 @@ every `pytest` run, so they never touch your development data. Postgres must be 
 | A document shows *Failed: The embedding model failed* | The embedding model was busy or the key is wrong. Remove the document and upload it again. |
 | The AI doesn't suggest a project you have | On the Projects page, check it isn't *Needs review* (click *Details are right*) or switched off. Then open the reply's trace: the *projects* step says which projects suit the buyer and why others were left out (another city, over budget, no such configuration). |
 | The AI offers no visit times, or says a colleague will confirm the time | Check Settings → Visit hours: the time asked for may be outside them, or every slot is booked. Open the trace: the *visits* step shows how many free slots there were. |
+| *Connect Google Calendar* says *Not set up on the server yet* | Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `api/.env` (see *Connect Google Calendar*) and restart the API. |
+| Google shows *Error 400: redirect_uri_mismatch* | The client's *Authorized redirect URI* must be exactly `GOOGLE_REDIRECT_URI` (default `http://localhost:8000/v1/integrations/google/callback`): no trailing slash, `localhost` not `127.0.0.1`. |
+| Google shows *Access blocked: Staffly has not completed the Google verification process* | The account isn't a test user: add it under *Audience → Test users*. |
+| Settings shows *Google signed Staffly out of the calendar* | Expected weekly while the Google app is in *Testing*: click **Connect again**. |
+| Visits show at the wrong time in Google Calendar (e.g. 9:30 am instead of 3 pm) | Google Calendar is showing another time zone: Google Calendar → ⚙️ Settings → General → Time zone → *(GMT+05:30) India Standard Time*. Staffly saves the right time. |
+| A visit isn't in Google Calendar | Settings → Google Calendar shows the last problem. Once fixed, the visit is copied at its next change (or connect again: upcoming visits are copied on connecting). |
 | *Reschedule* lists no times | No free slots in the next `daysAhead` days: widen the visit hours or allow more visits at the same time. |
 | The AI quotes an old price | The Projects page is what the AI goes by: correct the price there. If an old brochure is still in the knowledge base, remove it too. |
 | The AI says a team member will confirm, but it's in a document | On the Knowledge base page, *Try a question* with the customer's words. If the passage isn't found, add the answer as typed text in plain words (e.g. an FAQ). |

@@ -1,7 +1,8 @@
-import { Calendar, CircleCheck, Mail, MessageCircle, Hash, Sheet } from "lucide-react";
+import { CircleCheck, Mail, MessageCircle, Hash, Sheet } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { CalendarConnection, type ConnectOutcome } from "@/components/settings/calendar-connection";
 import { PersonaForm } from "@/components/settings/persona-form";
 import { VisitHoursForm } from "@/components/settings/visit-hours-form";
 import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
@@ -21,7 +22,6 @@ export const metadata: Metadata = { title: "Settings" };
 const integrations = [
   { name: "WhatsApp Business", detail: "+91 20•••• 4100 · Cloud API", Icon: MessageCircle, connected: true },
   { name: "Gmail", detail: "sales@sharmarealty.example", Icon: Mail, connected: true },
-  { name: "Google Calendar", detail: "2 broker calendars", Icon: Calendar, connected: true },
   { name: "Google Sheets (CRM)", detail: "Not connected", Icon: Sheet, connected: false },
   { name: "Slack", detail: "Alerts to #leads", Icon: Hash, connected: false },
 ];
@@ -60,7 +60,23 @@ async function VisitHoursSettings() {
   return <VisitHoursForm hours={hours} booking={activeTemplate.bookingNoun} />;
 }
 
-export default function SettingsPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+async function CalendarSettings({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const status = await loadOrError(() => api.getCalendarStatus());
+  if (status instanceof ApiError) return <ApiErrorNotice error={status} what="the Google Calendar connection" />;
+  const one = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : undefined);
+  const outcome: ConnectOutcome | undefined =
+    one("calendar") === "connected"
+      ? { ok: true, copied: Number(one("copied") ?? 0) }
+      : one("calendar") === "error"
+        ? { ok: false, reason: one("reason") ?? "Google didn't connect" }
+        : undefined;
+  return <CalendarConnection status={status} outcome={outcome} booking={activeTemplate.bookingNoun} />;
+}
+
+export default function SettingsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <PageHeader title="Settings" description="Workspace, industry template, connected tools and safety limits." />
@@ -86,6 +102,18 @@ export default function SettingsPage() {
           <CardBody>
             <Suspense fallback={<Skeleton className="h-40" />}>
               <VisitHoursSettings />
+            </Suspense>
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-2" id="calendar">
+          <CardHeader
+            title="Google Calendar"
+            description={`Copy every ${activeTemplate.bookingNoun} to your Google Calendar, and keep its busy times free of visits.`}
+          />
+          <CardBody>
+            <Suspense fallback={<Skeleton className="h-20" />}>
+              <CalendarSettings searchParams={searchParams} />
             </Suspense>
           </CardBody>
         </Card>

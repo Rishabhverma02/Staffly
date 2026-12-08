@@ -198,3 +198,17 @@ describe("visits", () => {
     expect(init.method).toBe("PATCH");
   });
 });
+
+describe("Google Calendar", () => {
+  it("starts connecting and disconnects", async () => {
+    const { fetch, api } = client(json({ url: "https://accounts.google.com/x" }));
+    expect((await api.connectCalendar()).url).toBe("https://accounts.google.com/x");
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api.test/v1/integrations/google/connect");
+    expect(init.method).toBe("POST");
+
+    const gone = client(new Response(null, { status: 204 }));
+    await gone.api.disconnectCalendar();
+    expect((gone.fetch.mock.calls[0] as unknown as [string, RequestInit])[1].method).toBe("DELETE");
+  });
+});

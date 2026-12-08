@@ -19,6 +19,7 @@ MIGRATIONS_DB_URL = database_url("staffly_migrations_test")
 EXPECTED_TABLES = {
     "tenants", "users", "leads", "conversations", "messages", "agent_runs",
     "approvals", "documents", "chunks", "projects", "bookings",
+    "calendar_connections",
 }  # fmt: skip
 
 

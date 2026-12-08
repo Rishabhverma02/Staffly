@@ -200,8 +200,8 @@ class Project(TimestampMixin, Base):
 class Booking(TimestampMixin, Base):
     """A visit or appointment with a lead: booked by the AI in a chat, or by the team.
 
-    Staffly's own calendar is the source of truth; an external calendar (Google, later) is kept in step
-    through `external_event_id`.
+    Staffly's own calendar is the source of truth; a connected Google Calendar is kept in step through
+    `external_event_id` (services/calendar_sync.py).
     """
 
     __tablename__ = "bookings"
@@ -219,6 +219,25 @@ class Booking(TimestampMixin, Base):
     booked_by: Mapped[str] = mapped_column(String(10), default="ai")  # ai | team
     note: Mapped[str | None] = mapped_column(String(500))
     external_event_id: Mapped[str | None] = mapped_column(String(200))
+
+
+class CalendarConnection(TimestampMixin, Base):
+    """A business's connected Google Calendar: visits are copied to it, and its busy times block slots.
+
+    Tokens are stored encrypted (core/secrets.py). One connection per business.
+    """
+
+    __tablename__ = "calendar_connections"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), unique=True)
+    provider: Mapped[str] = mapped_column(String(20), default="google")
+    account_email: Mapped[str | None] = mapped_column(String(255))
+    calendar_id: Mapped[str] = mapped_column(String(255), default="primary")
+    refresh_token: Mapped[str] = mapped_column(Text)  # encrypted
+    access_token: Mapped[str | None] = mapped_column(Text)  # encrypted
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(300))  # the latest sync problem, shown in Settings
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Document(TimestampMixin, Base):

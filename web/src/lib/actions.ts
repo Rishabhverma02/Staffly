@@ -218,6 +218,25 @@ export async function updateVisitHoursAction(hours: VisitHours): Promise<ActionR
   return run(() => api.updateVisitHours(hours));
 }
 
+// ---- Google Calendar -----------------------------------------------------------------------------
+
+/** Send the owner to Google's sign-in. Google sends them back to Settings with the outcome. */
+export async function connectCalendarAction(): Promise<ActionResult> {
+  let url: string;
+  try {
+    url = (await api.connectCalendar()).url;
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    throw error;
+  }
+  if (!url.startsWith("https://accounts.google.com/")) return { ok: false, error: "Unexpected sign-in address." };
+  redirect(url); // outside the try: redirect works by throwing
+}
+
+export async function disconnectCalendarAction(): Promise<ActionResult> {
+  return run(() => api.disconnectCalendar());
+}
+
 // ---- Test chat -----------------------------------------------------------------------------------
 
 /** Start a new test chat and open it. */

@@ -56,7 +56,7 @@ Anything risky goes to a person for approval first.
 | `api/app/api/routes/` | HTTP endpoints: webhooks, leads, approvals, health. |
 | `api/app/agents/` | LangGraph state, nodes and graph wiring; prompts; the LLM provider layer (`llm.py`). |
 | `api/app/catalog/` | The business's projects: matching them to a buyer's needs by fixed rules (`matching.py`) and reading them out of documents with the LLM (`extraction.py`). Storing them is `app/services/projects.py`. |
-| `api/app/calendar/` | Visit slots by fixed rules (`slots.py`): the slots inside the visit hours, which are free, and how to describe them to the AI. Booking, moving and cancelling is `app/services/bookings.py`; the AI's message about a team change is `app/services/visit_notices.py`. |
+| `api/app/calendar/` | Visit slots by fixed rules (`slots.py`): the slots inside the visit hours, which are free, and how to describe them to the AI. Google Calendar over its REST API (`google.py`). Booking, moving and cancelling is `app/services/bookings.py`, keeping Google in step is `app/services/calendar_sync.py`, and the AI's message about a team change is `app/services/visit_notices.py`. |
 | `api/app/knowledge/` | Knowledge base parts: reading files (`extract.py`), splitting into passages (`chunking.py`), the embedding provider (`embeddings.py`) and merging search rankings (`search.py`). Storing and searching is `app/services/knowledge.py`. |
 | `api/app/guardrails/` | Prompt-injection check, PII masking, approval policy. |
 | `api/app/templates/` | Industry templates (YAML): qualification fields, stages, scoring, approval policy, follow-ups. |
@@ -173,7 +173,15 @@ message is blocked or a run fails, the conversation goes to a person; the custom
   confirmation. The pipeline books before the reply is sent; if the slot was taken meanwhile, the reply
   is dropped and a person takes over. Times outside the visit hours go to a person. The team moves or
   cancels visits on the Visits page, and the LLM writes the message to the customer. The calendar is
-  built in and free; Google Calendar sync (checkpoint 7.5) copies visits to the team's calendar.
+  built in and free.
+- **Google Calendar: Staffly leads, Google follows.** A business can connect its Google Calendar (OAuth,
+  `calendar.events` scope, refresh token encrypted with Fernet). Every visit change, by the AI or the
+  team, is pushed as an event tagged with the booking's id; events in the calendar that aren't ours and
+  aren't marked free block the visit slots they overlap (read at most once a minute per business). It's
+  one-way for visits on purpose: two-way sync means conflict rules, and the team already changes visits
+  in Staffly, where the AI can tell the customer. Google failing never blocks a booking: the error is
+  saved on the connection and shown in Settings, and slots fall back to Staffly's own bookings. Plain
+  REST with httpx, no Google SDK, so tests run against a fake Google.
 - **Measured, not guessed.** Every prompt change runs a fixed eval set in CI. The dashboard tracks
   pass rate, cost per conversation and latency. Those numbers become the resume bullets.
 

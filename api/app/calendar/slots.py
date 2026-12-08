@@ -8,6 +8,7 @@ Slots are named by their local start time, "2026-12-13 11:00": easy for a model 
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -53,19 +54,31 @@ def is_valid_slot(hours: VisitHours, when: datetime) -> bool:
     return local in slot_starts(hours, local.date())
 
 
-def free_slots(hours: VisitHours, booked: list[datetime], now: datetime) -> list[datetime]:
+def free_slots(
+    hours: VisitHours,
+    booked: list[datetime],
+    now: datetime,
+    busy: Sequence[tuple[datetime, datetime]] = (),
+) -> list[datetime]:
     """Slots from `notice_minutes` after now until `days_ahead` days ahead that aren't full.
 
     `booked` holds the start of every confirmed visit; a slot is full once it has `per_slot` of them.
+    `busy` holds busy times from the business's own calendar (a meeting, leave): a slot that overlaps
+    one isn't free at all, however many visits it could take.
     """
     taken = Counter(b.astimezone(hours.tz) for b in booked)
     earliest = now + timedelta(minutes=hours.notice_minutes)
     today = now.astimezone(hours.tz).date()
+    length = timedelta(minutes=hours.slot_minutes)
+
+    def blocked(start: datetime) -> bool:
+        return any(b_start < start + length and start < b_end for b_start, b_end in busy)
+
     return [
         start
         for offset in range(hours.days_ahead + 1)
         for start in slot_starts(hours, today + timedelta(days=offset))
-        if start >= earliest and taken[start] < hours.per_slot
+        if start >= earliest and taken[start] < hours.per_slot and not blocked(start)
     ]
 
 

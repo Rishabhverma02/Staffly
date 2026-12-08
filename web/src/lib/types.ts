@@ -322,6 +322,16 @@ export interface VisitHours {
   timezone: string;
 }
 
+/** The business's Google Calendar connection. */
+export interface CalendarStatus {
+  configured: boolean; // the server has a Google OAuth client
+  connected: boolean;
+  account: string | null; // the Google account's email
+  calendarId: string | null;
+  lastError: string | null; // the latest problem copying visits or reading busy times
+  lastSyncedAt: string | null;
+}
+
 export interface EvalRun {
   id: string;
   promptVersion: string;
