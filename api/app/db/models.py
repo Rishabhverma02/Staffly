@@ -68,6 +68,8 @@ class Tenant(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     # How the AI assistant presents itself: name, gender, tone, emojis. Empty = defaults (schemas/tenant.py).
     persona: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    # When visits can be booked: days, hours, slot length. Empty = the industry template's defaults.
+    visit_hours: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class User(TimestampMixin, Base):
@@ -193,6 +195,30 @@ class Project(TimestampMixin, Base):
     source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | document
     needs_review: Mapped[bool] = mapped_column(default=False, server_default=false())
     source_document_id: Mapped[UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+
+
+class Booking(TimestampMixin, Base):
+    """A visit or appointment with a lead: booked by the AI in a chat, or by the team.
+
+    Staffly's own calendar is the source of truth; an external calendar (Google, later) is kept in step
+    through `external_event_id`.
+    """
+
+    __tablename__ = "bookings"
+    __table_args__ = (Index("ix_bookings_tenant_starts", "tenant_id", "starts_at"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    lead_id: Mapped[UUID] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[UUID | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
+    project_id: Mapped[UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(
+        String(20), default="confirmed"
+    )  # confirmed | cancelled | done | no_show
+    booked_by: Mapped[str] = mapped_column(String(10), default="ai")  # ai | team
+    note: Mapped[str | None] = mapped_column(String(500))
+    external_event_id: Mapped[str | None] = mapped_column(String(200))
 
 
 class Document(TimestampMixin, Base):

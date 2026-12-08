@@ -30,7 +30,7 @@ async def test_test_chat_round_trip(client, headers):
     assert body["trace"]["status"] == "ok"
     assert body["trace"]["input"] == "Can I visit on Saturday?"
     assert body["trace"]["output"] == body["reply"]["text"]
-    steps = ["guardrails", "router", "knowledge", "projects", "scheduler"]
+    steps = ["guardrails", "router", "knowledge", "projects", "visits", "scheduler"]
     assert [s["name"] for s in body["trace"]["steps"]] == steps
     assert [m["role"] for m in body["conversation"]["messages"]] == ["customer", "agent"]
     assert body["conversation"]["language"] == "en"

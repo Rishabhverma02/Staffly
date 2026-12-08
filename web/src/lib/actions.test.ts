@@ -19,6 +19,9 @@ const api = vi.hoisted(() => ({
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
   extractProjects: vi.fn(),
+  updateBooking: vi.fn(),
+  bookingAvailability: vi.fn(),
+  updateVisitHours: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 // Next's redirect() navigates by throwing; the fake throws too, so code after it can't run.
@@ -49,6 +52,10 @@ const {
   startTestChatAction,
   updateLeadStageAction,
   updatePersonaAction,
+  loadAvailabilityAction,
+  rescheduleVisitAction,
+  setVisitStatusAction,
+  updateVisitHoursAction,
 } = await import("./actions");
 
 function form(values: Record<string, string>) {
@@ -361,5 +368,56 @@ describe("projects", () => {
     expect(await extractProjectsAction()).toEqual({ ok: true, result });
     api.extractProjects.mockRejectedValue(new ApiError(503, "The AI isn't set up."));
     expect(await extractProjectsAction()).toEqual({ ok: false, error: "The AI isn't set up." });
+  });
+});
+
+describe("visits", () => {
+  it("moves a visit, telling the customer only when asked", async () => {
+    api.updateBooking.mockResolvedValue({});
+    expect(await rescheduleVisitAction("b1", "2026-12-13 11:00", true)).toEqual({ ok: true });
+    expect(api.updateBooking).toHaveBeenCalledWith("b1", { slot: "2026-12-13 11:00", notifyCustomer: true });
+    expect(refresh).toHaveBeenCalled();
+    expect(await rescheduleVisitAction("b1", "", true)).toEqual({ ok: false, error: "Choose a new time." });
+    expect(api.updateBooking).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels or marks a visit, and shows the API's reason when it can't", async () => {
+    api.updateBooking.mockResolvedValue({});
+    await setVisitStatusAction("b1", "done");
+    await setVisitStatusAction("b1", "cancelled", true);
+    expect(api.updateBooking).toHaveBeenNthCalledWith(1, "b1", { status: "done", notifyCustomer: false });
+    expect(api.updateBooking).toHaveBeenNthCalledWith(2, "b1", { status: "cancelled", notifyCustomer: true });
+    api.updateBooking.mockRejectedValue(new ApiError(409, "Sat 13 Dec, 11:00 am is no longer free."));
+    expect(await rescheduleVisitAction("b1", "2026-12-13 11:00", false)).toEqual({
+      ok: false,
+      error: "Sat 13 Dec, 11:00 am is no longer free.",
+    });
+  });
+
+  it("loads free slots without refreshing the page", async () => {
+    const availability = { hours: "every day, 10:00–19:00", slots: [{ slot: "2026-12-09 10:00", label: "Wed 9 Dec, 10:00 am" }] };
+    api.bookingAvailability.mockResolvedValue(availability);
+    expect(await loadAvailabilityAction()).toEqual({ ok: true, availability });
+    expect(refresh).not.toHaveBeenCalled();
+    api.bookingAvailability.mockRejectedValue(new ApiError(500, "Something went wrong."));
+    expect(await loadAvailabilityAction()).toEqual({ ok: false, error: "Something went wrong." });
+  });
+
+  it("saves visit hours, but not with no days", async () => {
+    const hours = {
+      days: [0, 1, 2, 3, 4, 5],
+      start: "10:00",
+      end: "18:00",
+      slotMinutes: 60,
+      visitsPerSlot: 2,
+      noticeHours: 2,
+      daysAhead: 14,
+      timezone: "Asia/Kolkata",
+    };
+    api.updateVisitHours.mockResolvedValue(hours);
+    expect(await updateVisitHoursAction(hours)).toEqual({ ok: true });
+    expect(api.updateVisitHours).toHaveBeenCalledWith(hours);
+    expect(await updateVisitHoursAction({ ...hours, days: [] })).toEqual({ ok: false, error: "Choose at least one day." });
+    expect(api.updateVisitHours).toHaveBeenCalledTimes(1);
   });
 });

@@ -326,7 +326,7 @@ def test_once_the_customer_agrees_the_agent_may_pitch_stretch_and_other_city_opt
     only_stretch = catalog_section("X", {"projects": 1, "matches": [stretch]}, 20)
     assert "Nothing is within their budget; the nearest option is about 4 lakh above it" in only_stretch
     assert catalog_check(asked) == (
-        "\n7. It doesn't name or describe a STRETCH project (they haven't agreed to go above their "
+        "It doesn't name or describe a STRETCH project (they haven't agreed to go above their "
         "budget) or an OTHER CITY project (they haven't agreed to another city)."
     )
 

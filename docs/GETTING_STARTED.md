@@ -4,12 +4,13 @@ How to set up Staffly on a new machine, run it day to day, test it, and fix comm
 The commands below are for **Windows PowerShell**. On macOS or Linux they are the same, except `copy`
 becomes `cp`.
 
-> **Current state (Phase 1, checkpoint 6.5):** Overview, Inbox, Leads, Projects, Knowledge base, Test chat
-> and Agent traces use the real API, and the AI replies with a real LLM (free Google Gemini by default; see
-> *Set up the AI* below). It answers from the documents in the knowledge base and shows which one it used,
-> and it recommends the business's own projects that fit each buyer (*How the AI sells* below). For
-> anything not in them, and for bookings (calendar: checkpoint 7), it says a team member will confirm.
-> Approvals and Evals still show sample data.
+> **Current state (Phase 1, checkpoint 7):** Overview, Inbox, Leads, Visits, Projects, Knowledge base,
+> Test chat and Agent traces use the real API, and the AI replies with a real LLM (free Google Gemini by
+> default; see *Set up the AI* below). It answers from the documents in the knowledge base and shows which
+> one it used, recommends the business's own projects that fit each buyer (*How the AI sells*), and books
+> site visits into free slots of the business's visit hours (*How the AI books visits*). For anything not
+> in the documents it says a team member will confirm. Approvals and Evals still show sample data.
+> Google Calendar sync comes in checkpoint 7.5.
 >
 > **After every `git pull`, run `uv run alembic upgrade head` in `api/`**: new checkpoints add tables.
 
@@ -183,6 +184,11 @@ This header only works in development; production refuses it.
 | `PATCH /v1/projects/{id}` | change a project; only the fields sent change. Changing any detail, or `"needsReview": false`, marks it checked |
 | `DELETE /v1/projects/{id}` | remove a project |
 | `POST /v1/projects/extract` | read every document for projects; new ones are added for review, checked ones are never changed |
+| `GET /v1/bookings` | visits, soonest first; `?when=past` for past ones, `?status=confirmed` to filter |
+| `GET /v1/bookings/availability` | the free slots (`"slot": "2026-12-13 11:00"`, local time) and the visit hours in words |
+| `POST /v1/bookings` | the team books a visit: `{"leadId": "...", "slot": "2026-12-13 11:00"}` (any future time) |
+| `PATCH /v1/bookings/{id}` | move (`slot`), cancel or mark (`status`: `cancelled`, `done`, `no_show`), or add a `note`. With `"notifyCustomer": true` (the default) the AI writes to the customer about a new time or a cancellation |
+| `GET`/`PATCH /v1/tenant/visit-hours` | when visits can be booked: days (0 = Monday), `start`/`end`, `slotMinutes`, `visitsPerSlot`, `noticeHours`, `daysAhead` |
 
 Adding a document also reads it for projects: the upload's answer lists them in `projectsFound`.
 
@@ -212,6 +218,12 @@ data from the API (the backend must be running); Approvals and Evals still show 
   base: the reply states it and shows the document under the message. With projects saved, say
   "2BHK in Pune for my family, budget 50 lakh": the AI suggests a project that fits, the *projects* step
   shows which ones suit and why others were left out, and *Interested in* lists the ones you liked.
+- **Visits:** say "site visit kar sakte hain?" in a test chat, then agree to one of the times the AI
+  offers ("kal 11 baje"): it confirms and the visit appears here. *Reschedule* picks another free time
+  and the AI writes to the customer about it (untick *AI tells the customer* to skip that); the **×**
+  cancels. Once a visit's time has come, mark it *Done* or *No-show*. *Past* lists earlier visits.
+- **Settings → Visit hours:** the days and times visits can happen, how long each one takes, how many
+  at the same time, and how far ahead customers can book. The AI only offers free times inside them.
 - **Settings → AI assistant:** the name customers see, whether it speaks as a woman or a man (Hindi
   verbs change: "karti hoon" / "karta hoon"), tone and emojis. The next reply uses it.
 - **Agent traces:** every AI run with its steps, the model used, tokens and cost; *Trace* under an AI
@@ -353,7 +365,8 @@ trace shows the error. **Tests never call a real LLM**, even with a key set.
 To check which models your key can use (the key is not printed):
 
 ```powershell
-cd d:ishiStafflyapi
+cd d:
+ishiStafflyapi
 uv run python -c "from app.core.config import get_settings; from google import genai; print([m.name for m in genai.Client(api_key=get_settings().llm_api_key).models.list()])"
 ```
 
@@ -375,6 +388,23 @@ Like a good salesperson, the AI first understands the buyer, then recommends wha
 
 These rules are in code (`api/app/catalog/matching.py`), not left to the model. The *projects* step of
 each trace shows what the buyer wants and which projects suit.
+
+### How the AI books visits
+
+When a customer wants a site visit, the *scheduler* agent sees the free slots (from Settings → Visit
+hours, minus visits already booked) and works like a receptionist:
+
+- It asks which day suits them, then offers two or three free times on that day.
+- It books only when they agree to one specific time, then confirms the day, date and time. The visit
+  appears on the Visits page and the lead moves to *Visit booked*.
+- "Kal nahi ho payega, parso 4 baje?" moves their visit; "cancel kar dijiye" cancels it.
+- A time outside the visit hours (say 9 pm) goes to a person: *Visit outside visit hours: …*.
+
+**The AI can't confirm a visit it didn't book.** The code checks every reply: the slot must be free and
+must have come up in the chat, and a reply that says "booked" must really book. If not, the AI writes
+the reply again; if it still can't, nothing is sent and the chat goes to a person (*Couldn't book the
+visit: …*). When the team moves or cancels a visit on the Visits page, the AI writes the message to the
+customer; if it can't, a note in the chat asks the team to tell them.
 
 ### Knowledge base search
 
@@ -442,6 +472,8 @@ every `pytest` run, so they never touch your development data. Postgres must be 
 | Upload says *No text was found in the file* | It is probably a scanned PDF (pictures of pages). Only PDFs with selectable text work for now: export the brochure again as a text PDF, or type the key details in *Or type it in*. |
 | A document shows *Failed: The embedding model failed* | The embedding model was busy or the key is wrong. Remove the document and upload it again. |
 | The AI doesn't suggest a project you have | On the Projects page, check it isn't *Needs review* (click *Details are right*) or switched off. Then open the reply's trace: the *projects* step says which projects suit the buyer and why others were left out (another city, over budget, no such configuration). |
+| The AI offers no visit times, or says a colleague will confirm the time | Check Settings → Visit hours: the time asked for may be outside them, or every slot is booked. Open the trace: the *visits* step shows how many free slots there were. |
+| *Reschedule* lists no times | No free slots in the next `daysAhead` days: widen the visit hours or allow more visits at the same time. |
 | The AI quotes an old price | The Projects page is what the AI goes by: correct the price there. If an old brochure is still in the knowledge base, remove it too. |
 | The AI says a team member will confirm, but it's in a document | On the Knowledge base page, *Try a question* with the customer's words. If the passage isn't found, add the answer as typed text in plain words (e.g. an FAQ). |
 | Upload fails with *Body exceeded 1 MB limit* | Restart the dashboard (`npm run dev`): the 10 MB upload limit is in `web/next.config.ts`, read at start. |

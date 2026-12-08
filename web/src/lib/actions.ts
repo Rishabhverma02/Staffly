@@ -10,9 +10,12 @@ import { ApiError } from "./api-client";
 import { MAX_UPLOAD_BYTES } from "./knowledge";
 import { projectFromDraft, type ProjectDraft } from "./projects";
 import type {
+  Availability,
+  BookingStatus,
   ConversationStatus,
   KnowledgeSearchResult,
   ProjectExtraction,
+  VisitHours,
   LeadScore,
   LeadStage,
   PersonaGender,
@@ -175,6 +178,44 @@ export async function extractProjectsAction(): Promise<ExtractionResult> {
     result = await api.extractProjects();
   });
   return outcome.ok && result ? { ok: true, result } : { ok: false, error: outcome.error ?? "Something went wrong." };
+}
+
+// ---- Visits --------------------------------------------------------------------------------------
+
+/** Move a visit to another free slot. With `notifyCustomer`, the AI writes to the customer about it. */
+export async function rescheduleVisitAction(
+  bookingId: string,
+  slot: string,
+  notifyCustomer: boolean,
+): Promise<ActionResult> {
+  if (!slot) return { ok: false, error: "Choose a new time." };
+  return run(() => api.updateBooking(bookingId, { slot, notifyCustomer }));
+}
+
+/** Cancel a visit, or mark it done or a no-show. Only a cancellation is told to the customer. */
+export async function setVisitStatusAction(
+  bookingId: string,
+  status: BookingStatus,
+  notifyCustomer = false,
+): Promise<ActionResult> {
+  return run(() => api.updateBooking(bookingId, { status, notifyCustomer }));
+}
+
+export type AvailabilityResult = { ok: true; availability: Availability } | { ok: false; error: string };
+
+/** The free slots, for choosing a new time. Changes nothing. */
+export async function loadAvailabilityAction(): Promise<AvailabilityResult> {
+  try {
+    return { ok: true, availability: await api.bookingAvailability() };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+export async function updateVisitHoursAction(hours: VisitHours): Promise<ActionResult> {
+  if (!hours.days.length) return { ok: false, error: "Choose at least one day." };
+  return run(() => api.updateVisitHours(hours));
 }
 
 // ---- Test chat -----------------------------------------------------------------------------------

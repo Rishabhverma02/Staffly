@@ -2,6 +2,8 @@ from fastapi import APIRouter
 
 from app.core.tenancy import CurrentTenant, TenantScopeDep
 from app.schemas import Persona, PersonaUpdate, TenantOut
+from app.schemas.bookings import VisitHoursSettings, VisitHoursUpdate
+from app.services import bookings
 
 router = APIRouter()
 
@@ -20,3 +22,20 @@ async def update_persona(body: PersonaUpdate, scope: TenantScopeDep) -> Persona:
     tenant.persona = persona.model_dump()  # snake_case in the database, like every other column
     await scope.session.commit()
     return persona
+
+
+@router.get("/visit-hours", response_model=VisitHoursSettings, summary="When visits can be booked")
+async def visit_hours(scope: TenantScopeDep) -> VisitHoursSettings:
+    return bookings.visit_settings(scope.tenant)
+
+
+@router.patch(
+    "/visit-hours",
+    response_model=VisitHoursSettings,
+    summary="Change when visits can be booked",
+    description="Only the fields sent change. Visits already booked stay as they are.",
+)
+async def update_visit_hours(body: VisitHoursUpdate, scope: TenantScopeDep) -> VisitHoursSettings:
+    settings = await bookings.update_visit_hours(scope, body)
+    await scope.session.commit()
+    return settings

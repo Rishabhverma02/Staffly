@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PersonaForm } from "@/components/settings/persona-form";
+import { VisitHoursForm } from "@/components/settings/visit-hours-form";
 import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ const integrations = [
 const guardrails = [
   { label: "Monthly AI spend cap", value: formatInr(workspace.aiSpendCapInr, 0), hint: "The AI pauses and alerts you at the cap." },
   { label: "Auto-approve discounts up to", value: "2%", hint: "Anything above goes to Approvals." },
-  { label: "Bookings outside working hours", value: "Need approval", hint: "Mon–Sat, 9 AM – 7 PM" },
+  { label: "Visits outside visit hours", value: "Go to a person", hint: "The AI only books free slots inside your visit hours." },
   { label: "Prompt-injection protection", value: "On", hint: "Suspicious messages are blocked and logged." },
   { label: "Mask phone numbers & emails", value: "On", hint: "PII is masked before any LLM call." },
 ];
@@ -52,6 +53,13 @@ async function AssistantSettings() {
   return <PersonaForm persona={tenant.persona} business={tenant.name} />;
 }
 
+async function VisitHoursSettings() {
+  await connection();
+  const hours = await loadOrError(() => api.getVisitHours());
+  if (hours instanceof ApiError) return <ApiErrorNotice error={hours} what="the visit hours" />;
+  return <VisitHoursForm hours={hours} booking={activeTemplate.bookingNoun} />;
+}
+
 export default function SettingsPage() {
   return (
     <>
@@ -66,6 +74,18 @@ export default function SettingsPage() {
           <CardBody>
             <Suspense fallback={<Skeleton className="h-48" />}>
               <AssistantSettings />
+            </Suspense>
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader
+            title="Visit hours"
+            description={`When customers can book a ${activeTemplate.bookingNoun}. The AI offers free times inside these hours and confirms the one they choose.`}
+          />
+          <CardBody>
+            <Suspense fallback={<Skeleton className="h-40" />}>
+              <VisitHoursSettings />
             </Suspense>
           </CardBody>
         </Card>

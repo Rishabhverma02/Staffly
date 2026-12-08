@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.api.routes import (
     approvals,
+    bookings,
     conversations,
     health,
     knowledge,
@@ -52,3 +53,4 @@ app.include_router(test_chat.router, prefix="/v1/test-chat", tags=["test chat"])
 app.include_router(approvals.router, prefix="/v1/approvals", tags=["approvals"])
 app.include_router(knowledge.router, prefix="/v1/knowledge", tags=["knowledge base"])
 app.include_router(projects.router, prefix="/v1/projects", tags=["projects"])
+app.include_router(bookings.router, prefix="/v1/bookings", tags=["visits"])

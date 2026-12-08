@@ -25,22 +25,23 @@ Anything risky goes to a person for approval first.
                  │  Redis  (queue + cache) │
                  └───────────┬─────────────┘
                              ▼
-                 ┌─────────────────────────────────────────────────────┐
-                 │  Celery worker: LangGraph agent run                 │
-                 │                                                     │
-                 │  guardrails ─▶ router ─▶ knowledge ─▶ projects ─┬─▶ sales    │
-                 │   (injection,           (search the    (match    ├─▶ support  │
-                 │    PII mask)             documents)     buyer)   └─▶ scheduler│
-                 │                                                     │
-                 │  tools: calendar · CRM · WhatsApp/Gmail send ·      │
-                 │         knowledge search · approvals.create         │
-                 └───────┬───────────────────────────┬─────────────────┘
+                 ┌──────────────────────────────────────────────────────────────────────────┐
+                 │  Celery worker: LangGraph agent run                                      │
+                 │                                                                          │
+                 │  guardrails ─▶ router ─▶ knowledge ─▶ projects ─▶ visits ─┬─▶ sales      │
+                 │   (injection,           (search the    (match      (free  ├─▶ support    │
+                 │    PII mask)             documents)     buyer)     slots) └─▶ scheduler  │
+                 │                                                                          │
+                 │  tools: calendar · CRM · WhatsApp/Gmail send ·                           │
+                 │         knowledge search · approvals.create                              │
+                 └───────┬───────────────────────────┬──────────────────────────────────────┘
                          ▼                           ▼
         ┌──────────────────────────────┐   ┌──────────────────────┐
         │ PostgreSQL + pgvector        │   │ Langfuse             │
         │ tenants, leads, messages,    │   │ traces, cost,        │
-        │ approvals, documents, chunks │   │ latency, evals       │
-        │ + LangGraph checkpoints      │   └──────────────────────┘
+        │ bookings, approvals,         │   │ latency, evals       │
+        │ documents, chunks            │   └──────────────────────┘
+        │ + LangGraph checkpoints      │
         └──────────────────────────────┘
 ```
 
@@ -55,6 +56,7 @@ Anything risky goes to a person for approval first.
 | `api/app/api/routes/` | HTTP endpoints: webhooks, leads, approvals, health. |
 | `api/app/agents/` | LangGraph state, nodes and graph wiring; prompts; the LLM provider layer (`llm.py`). |
 | `api/app/catalog/` | The business's projects: matching them to a buyer's needs by fixed rules (`matching.py`) and reading them out of documents with the LLM (`extraction.py`). Storing them is `app/services/projects.py`. |
+| `api/app/calendar/` | Visit slots by fixed rules (`slots.py`): the slots inside the visit hours, which are free, and how to describe them to the AI. Booking, moving and cancelling is `app/services/bookings.py`; the AI's message about a team change is `app/services/visit_notices.py`. |
 | `api/app/knowledge/` | Knowledge base parts: reading files (`extract.py`), splitting into passages (`chunking.py`), the embedding provider (`embeddings.py`) and merging search rankings (`search.py`). Storing and searching is `app/services/knowledge.py`. |
 | `api/app/guardrails/` | Prompt-injection check, PII masking, approval policy. |
 | `api/app/templates/` | Industry templates (YAML): qualification fields, stages, scoring, approval policy, follow-ups. |
@@ -78,11 +80,14 @@ Anything risky goes to a person for approval first.
 6. **Match projects.** Code, not the LLM, picks which of the business's active, reviewed projects suit the
    buyer (see *Consultative selling* below). Up to three go to the agent, each marked as fitting, a stretch,
    or in another city.
+6b. **Load the calendar.** The free slots (visit hours minus booked visits) and the customer's own visit,
+   if they have one.
 7. **Act.** The chosen agent:
    - **Sales** understands what the buyer needs, recommends a matching project with reasons that fit
      them, scores the lead and notes which projects they're interested in.
    - **Support** answers questions from the knowledge base and cites the documents it used.
-   - **Scheduler** checks the calendar, offers slots and books.
+   - **Scheduler** offers free slots and books, moves or cancels the customer's visit. Code checks the
+     visit before the reply is sent, and the pipeline books it before sending (see *Visits* below).
 8. **Approve if risky.** If an action breaks the template's approval policy (for example a discount above 2%),
    the agent creates an approval and the run **pauses** at a LangGraph interrupt. The checkpoint
    is stored in Postgres. When a person approves in the dashboard, the run resumes and carries out the exact
@@ -131,8 +136,8 @@ message is blocked or a run fails, the conversation goes to a person; the custom
 - **No invented facts.** Facts about the business (projects, prices, availability, dates) come only from
   the knowledge base passages the agent is given; anything else, the AI says the team will confirm, and
   it never concludes something doesn't exist because no document mentions it. The reply names the
-  passages it used (`sources`), saved as the message's citations and shown under it. Until the calendar
-  (checkpoint 7), visits and discounts are never confirmed. A discount request hands the chat to a person.
+  passages it used (`sources`), saved as the message's citations and shown under it. Discounts are
+  never agreed: a discount request hands the chat to a person.
 - **Hybrid search, no extra services.** Passages are found by meaning (pgvector, cosine, HNSW index) and
   by words (Postgres full-text, GIN index), merged by reciprocal rank fusion. Meaning matches Hinglish
   questions to English brochures; words catch exact names and numbers. With no embedding model, or when
@@ -159,6 +164,16 @@ message is blocked or a run fails, the conversation goes to a person; the custom
   *needs review*. The AI only recommends a project once the business has checked it, because a price
   misread from a brochure would be quoted to buyers. Projects the business has edited are never changed
   by a later extraction. Owners can also add projects by hand; prices are typed in lakh and stored in rupees.
+- **Visits: the AI confirms, the team can change.** Free slots come from the business's visit hours
+  (`tenants.visit_hours`, defaults in the template) minus booked visits, computed in
+  `app/calendar/slots.py` in the business's time zone. Only the scheduler books, and only a slot from
+  its list: the reply's `visit` action is checked in code (free slot, the time came up in the chat, and
+  a reply that says "booked", "moved" or "cancelled" must do that). A failed check gets one rewrite with
+  the reason; after that nothing is sent and a person takes over, so the customer never gets a false
+  confirmation. The pipeline books before the reply is sent; if the slot was taken meanwhile, the reply
+  is dropped and a person takes over. Times outside the visit hours go to a person. The team moves or
+  cancels visits on the Visits page, and the LLM writes the message to the customer. The calendar is
+  built in and free; Google Calendar sync (checkpoint 7.5) copies visits to the team's calendar.
 - **Measured, not guessed.** Every prompt change runs a fixed eval set in CI. The dashboard tracks
   pass rate, cost per conversation and latency. Those numbers become the resume bullets.
 

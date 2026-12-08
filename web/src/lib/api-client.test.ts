@@ -175,3 +175,26 @@ describe("tenant", () => {
     ]);
   });
 });
+
+describe("visits", () => {
+  it("lists visits with filters and moves one", async () => {
+    const { fetch, api } = client(json([]));
+    await api.listBookings({ when: "past", status: "done" });
+    expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe("http://api.test/v1/bookings?when=past&status=done");
+
+    const moved = client(json({ id: "b 1" }));
+    await moved.api.updateBooking("b 1", { slot: "2026-12-13 11:00", notifyCustomer: true });
+    const [url, init] = moved.fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api.test/v1/bookings/b%201");
+    expect(init.method).toBe("PATCH");
+    expect(init.body).toBe(JSON.stringify({ slot: "2026-12-13 11:00", notifyCustomer: true }));
+  });
+
+  it("reads and saves visit hours", async () => {
+    const { fetch, api } = client(json({}));
+    await api.updateVisitHours({ start: "09:00" });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("http://api.test/v1/tenant/visit-hours");
+    expect(init.method).toBe("PATCH");
+  });
+});

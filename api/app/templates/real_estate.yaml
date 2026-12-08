@@ -29,6 +29,16 @@ offering: property
 assistant_title: property consultant  # the role the AI assistant plays
 # Options up to this much above the buyer's budget may be offered, but only after asking if they can stretch.
 budget_stretch_pct: 20
+# Site visits until the business sets its own hours in Settings (times in the business's time zone).
+visit_hours:
+  days: [0, 1, 2, 3, 4, 5, 6]
+  start: "10:00"
+  end: "19:00"
+  slot_minutes: 60
+  visits_per_slot: 1
+  notice_hours: 2
+  days_ahead: 14
+  timezone: Asia/Kolkata
 
 scoring:
   hot: "budget, location and timeline within 3 months are all known"

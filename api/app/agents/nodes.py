@@ -19,6 +19,7 @@ from app.agents.prompts import (
     MAX_REPLY_CHARS,
     AgentReply,
     RouteDecision,
+    VisitAction,
     agent_messages,
     router_messages,
     safe_reply_messages,
@@ -54,6 +55,10 @@ def _knowledge_search(config: RunnableConfig | None) -> KnowledgeSearch | None:
 
 def _catalog_loader(config: RunnableConfig | None):
     return ((config or {}).get("configurable") or {}).get("catalog")
+
+
+def _calendar_loader(config: RunnableConfig | None):
+    return ((config or {}).get("configurable") or {}).get("calendar")
 
 
 def _last_text(state: ConversationState) -> str:
@@ -126,6 +131,77 @@ async def knowledge(state: ConversationState, config: RunnableConfig) -> Convers
         for n, p in enumerate(result.passages, start=1)
     ]
     return {"knowledge": passages, "knowledge_detail": result.detail}
+
+
+async def visits(state: ConversationState, config: RunnableConfig) -> ConversationState:
+    """The visit calendar for the agents: free slots and the customer's own visit, if any."""
+    load = _calendar_loader(config)
+    if load is None:
+        return {"calendar": None, "calendar_detail": "No calendar for this chat"}
+    try:
+        calendar = await load()
+    except Exception as error:
+        log.warning("Loading the calendar failed", exc_info=True)
+        return {"calendar": None, "calendar_detail": f"Couldn't load the calendar ({type(error).__name__})"}
+    free = len(calendar.get("slotKeys") or [])
+    detail = f"{free} free slots" if free else "No free slots"
+    if upcoming := calendar.get("upcoming"):
+        detail += f"; their visit: {upcoming['label']}"
+    return {"calendar": calendar, "calendar_detail": detail}
+
+
+_DONE = {"book": "booked", "move": "moved", "cancel": "cancelled"}
+
+
+def _visit_problem(answer: AgentReply, calendar: dict | None, *, can_book: bool, talk: str) -> str | None:
+    """What's wrong with the reply's visit, or None. The visit it asks for must be possible and talked
+    about, and the reply may only say a visit was booked, moved or cancelled when `visit` really does that.
+    `talk` is the recent chat, without this draft."""
+    visit = answer.visit if can_book else None
+    if visit is not None and (problem := _action_problem(visit, calendar)):
+        return problem
+    if visit is not None and visit.action != "cancel" and not _time_mentioned(visit.slot or "", talk):
+        return f"nobody mentioned {visit.slot[11:]}: book only a time they asked for or agreed to"
+    said = answer.reply_says_visit
+    if said and said != _DONE.get(visit.action if visit else ""):
+        return f"the reply says their visit was {said}, but `visit` doesn't do that"
+    return None
+
+
+def _action_problem(visit: VisitAction, calendar: dict | None) -> str | None:
+    """Why the visit the model asked for can't be done; None if it can."""
+    if calendar is None:
+        return "there is no calendar to book in"
+    if visit.action == "cancel":
+        return None if calendar.get("upcoming") else "they have no visit to cancel"
+    if visit.action == "move" and not calendar.get("upcoming"):
+        return "they have no visit to move"
+    if visit.slot not in (calendar.get("slotKeys") or []):
+        return f"{visit.slot or 'no slot'} is not one of the free slots"
+    return None
+
+
+def _time_mentioned(slot: str, talk: str) -> bool:
+    """Whether the slot's time came up in the chat: asked for by the customer or offered by the AI.
+
+    Seen live: the AI offered 11 and 3, the customer said "the first one", and it booked 10:00. A slot
+    nobody mentioned is a guess. Loose on purpose ("10" in "10 December" counts): it catches guesses,
+    it doesn't judge wording."""
+    hour = int(slot[11:13])
+    hours = {str(hour), f"{hour:02d}", str(hour % 12 or 12)}
+    numbers = set(re.findall(r"(?<![\d:])(\d{1,2})(?!\d)", talk))
+    noon = hour == 12 and re.search(r"\b(noon|dopahar|dopehar)\b", talk, re.IGNORECASE)
+    return bool(numbers & hours or noon)
+
+
+def _add_usage(first: dict[str, Any], second: dict[str, Any]) -> dict[str, Any]:
+    """Two LLM calls for one reply (a redo): add their tokens and cost; the detail is the second's."""
+    return {
+        **second,
+        "inputTokens": first["inputTokens"] + second["inputTokens"],
+        "outputTokens": first["outputTokens"] + second["outputTokens"],
+        "costInr": first["costInr"] + second["costInr"],
+    }
 
 
 async def projects(state: ConversationState, config: RunnableConfig) -> ConversationState:
@@ -226,23 +302,40 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
 
     template = get_template(state["template_id"])
     known = state.get("qualification") or {}
-    answer, usage = await models.main.structured(
-        AgentReply,
-        agent_messages(
-            agent,
-            business=state.get("business_name", "the business"),
-            template=template,
-            language=state.get("language", "en"),
-            qualification=known,
-            history=_history(state),
-            persona=Persona.model_validate(state.get("persona") or {}),
-            customer_name=state.get("customer_name"),
-            knowledge=state.get("knowledge") or [],
-            catalog=state.get("catalog"),
-        ),
+    calendar = state.get("calendar")
+    messages = agent_messages(
+        agent,
+        business=state.get("business_name", "the business"),
+        template=template,
+        language=state.get("language", "en"),
+        qualification=known,
+        history=_history(state),
+        persona=Persona.model_validate(state.get("persona") or {}),
+        customer_name=state.get("customer_name"),
+        knowledge=state.get("knowledge") or [],
+        catalog=state.get("catalog"),
+        calendar=calendar,
     )
+    answer, usage = await models.main.structured(AgentReply, messages)
+    used = _usage(usage)
+    can_book = agent == "scheduler"
+    talk = " ".join(m["content"] for m in _history(state)[-6:])
+    if problem := _visit_problem(answer, calendar, can_book=can_book, talk=talk):
+        # The reply may say it's booked when it isn't: have it written again, knowing why.
+        redo = [
+            {**messages[0], "content": messages[0]["content"] + _REDO.format(problem=problem)},
+            *messages[1:],
+        ]
+        answer, again = await models.main.structured(AgentReply, redo)
+        used = _add_usage(used, _usage(again))
+    visit_problem = _visit_problem(answer, calendar, can_book=can_book, talk=talk) if problem else None
+    visit = None
+    if can_book and answer.visit is not None and visit_problem is None:
+        visit = answer.visit.model_dump()
     reply = strip_leaked_fields(answer.reply, template)[:MAX_REPLY_CHARS]
     handoff = (answer.handoff_reason or "").strip()[:200] or None
+    if visit_problem:  # still asking for an impossible visit: its reply can't be trusted
+        reply, handoff = "", f"Couldn't book the visit: {visit_problem}"
     if not reply:  # nothing to send: a person answers instead
         handoff = handoff or EMPTY_REPLY
     elif no_match := (state.get("catalog") or {}).get("noMatch"):
@@ -274,8 +367,17 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
         "answers": answers,
         "score": answer.score,
         "handoff_reason": handoff,
-        "usage": _usage(usage),
+        "visit": visit,
+        "usage": used,
     }
+
+
+_REDO = """
+
+Your previous draft had a problem with the visit: {problem}. Write the reply again. Say a visit is \
+booked, moved or cancelled only when `visit` does exactly that in this reply, and only what the visit \
+calendar allows; if their time isn't free or it's unclear which slot they mean, offer free slots or ask \
+instead."""
 
 
 def strip_leaked_fields(reply: str, template: IndustryTemplate) -> str:

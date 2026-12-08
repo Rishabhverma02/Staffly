@@ -3,6 +3,10 @@
 
 import type {
   AgentRun,
+  Availability,
+  Booking,
+  BookingStatus,
+  BookingUpdate,
   Channel,
   Conversation,
   ConversationDetail,
@@ -25,6 +29,7 @@ import type {
   Persona,
   Tenant,
   TestChatReply,
+  VisitHours,
 } from "./types";
 
 export const TENANT_HEADER = "X-Tenant-ID";
@@ -147,6 +152,15 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
       request<Project>("PATCH", `/v1/projects/${encodeURIComponent(id)}`, { body }),
     deleteProject: (id: string) => request<void>("DELETE", `/v1/projects/${encodeURIComponent(id)}`),
     extractProjects: () => request<ProjectExtraction>("POST", "/v1/projects/extract"),
+
+    listBookings: (query: { when?: "upcoming" | "past"; status?: BookingStatus } = {}) =>
+      request<Booking[]>("GET", "/v1/bookings", { query }),
+    bookingAvailability: () => request<Availability>("GET", "/v1/bookings/availability"),
+    updateBooking: (id: string, body: BookingUpdate) =>
+      request<Booking>("PATCH", `/v1/bookings/${encodeURIComponent(id)}`, { body }),
+    getVisitHours: () => request<VisitHours>("GET", "/v1/tenant/visit-hours"),
+    updateVisitHours: (body: Partial<VisitHours>) =>
+      request<VisitHours>("PATCH", "/v1/tenant/visit-hours", { body }),
 
     listTestChats: () => request<Page<Conversation>>("GET", "/v1/test-chat"),
     startTestChat: () => request<ConversationDetail>("POST", "/v1/test-chat"),

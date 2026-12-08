@@ -2,7 +2,9 @@
 
     customer message ─▶ store (dedupe by channel id) ─▶ AI allowed here? ──no──▶ trace "skipped"
                                                            │ yes
-                  run agents (guardrails ▶ router ▶ knowledge search ▶ project matching ▶ agent)
+        run agents (guardrails ▶ router ▶ knowledge search ▶ project matching ▶ free slots ▶ agent)
+                                                           │
+                       a visit the agent booked is saved first: if that fails, no reply is sent
                                                            │
                          reply stored + trace ◀── ok ──────┼── blocked / error ──▶ chat goes to a person
 
@@ -18,12 +20,15 @@ from sqlalchemy import select
 
 from app.agents.language import detect_language
 from app.agents.runner import GraphFailed, GraphRun, run_graph
+from app.catalog.extraction import name_key
 from app.core.templates import get_template
 from app.core.tenancy import TenantScope
-from app.db.models import AgentRun, Conversation, Lead, Message, Tenant
+from app.db.models import AgentRun, Conversation, Lead, Message, Project, Tenant
 from app.guardrails.pii import mask_pii
 from app.knowledge.search import SNIPPET_CHARS
+from app.services import bookings
 from app.services.conversations import add_message
+from app.services.errors import ServiceError
 from app.services.knowledge import scoped_search
 from app.services.projects import active_projects
 
@@ -97,11 +102,12 @@ async def run_agents(
                 "customer_name": _first_name(lead),
                 "template_id": tenant.template_id if tenant else "real-estate",
                 "language": detect_language(inbound.text),  # reply in the language of this message
-                "messages": await _history(scope, convo),
+                "messages": await conversation_history(scope, convo),
                 "qualification": dict(lead.qualification) if lead else {},
             },
             knowledge=scoped_search(scope),
             catalog=lambda: active_projects(scope),
+            calendar=lambda: bookings.calendar_view(scope, convo.lead_id),
         )
     except GraphFailed as failure:
         log.exception("Agent run failed for conversation %s", convo.id)
@@ -114,6 +120,11 @@ async def run_agents(
 
     _fill(run, result)
     await scope.session.flush()  # the run needs its id before the reply points at it
+    if (visit := result.state.get("visit")) and lead is not None:
+        if problem := await _carry_out(scope, lead, convo, visit):
+            # The reply says it's done, but it isn't: send nothing, and let a person sort it out.
+            result.state["reply"] = ""
+            result.state["handoff_reason"] = f"Couldn't book the visit: {problem}"
     reply = None
     if result.reply:
         agent = result.replied_by if result.replied_by in ("sales", "support", "scheduler") else None
@@ -159,6 +170,38 @@ def _citations(state: dict) -> list[dict]:
     return citations
 
 
+async def _carry_out(scope: TenantScope, lead: Lead, convo: Conversation, visit: dict) -> str | None:
+    """Book, move or cancel the visit the agent decided on. Returns why it couldn't be done, if it wasn't."""
+    try:
+        upcoming = await bookings.upcoming_for_lead(scope, lead.id)
+        if visit["action"] == "book":
+            project_id = await _project_id(scope, visit.get("project"))
+            await bookings.book(
+                scope, lead, visit["slot"], by="ai", conversation_id=convo.id, project_id=project_id
+            )
+        elif upcoming is None:
+            return "they have no visit booked"
+        elif visit["action"] == "move":
+            await bookings.move(scope, upcoming, visit["slot"], by="ai")
+        else:
+            await bookings.cancel(scope, upcoming)
+    except ServiceError as error:
+        return error.detail
+    return None
+
+
+async def _project_id(scope: TenantScope, name: str | None):
+    """The project the visit is for, by name as the AI wrote it; None if it isn't one of the business's."""
+    if not name:
+        return None
+    for project_id, project_name in (
+        await scope.session.execute(scope.select(Project, Project.id, Project.name))
+    ).all():
+        if name_key(project_name) == name_key(name):
+            return project_id
+    return None
+
+
 def _first_name(lead: Lead | None) -> str | None:
     """The name the AI may call the customer by. Test chats use a placeholder name, so none there."""
     if lead is None or lead.is_test or not lead.name:
@@ -180,7 +223,7 @@ def _update_lead(lead: Lead, state: dict, template_id: str) -> None:
         lead.stage = "qualified"
 
 
-async def _history(scope: TenantScope, convo: Conversation) -> list[dict[str, str]]:
+async def conversation_history(scope: TenantScope, convo: Conversation) -> list[dict[str, str]]:
     """The latest messages, oldest first, in the chat format the agents expect. PII is masked."""
     rows = await scope.session.scalars(
         scope.select(Message)

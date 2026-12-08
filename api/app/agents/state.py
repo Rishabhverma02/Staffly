@@ -21,6 +21,11 @@ class ConversationState(TypedDict, total=False):
     # The business's projects matched to the buyer: {projects, names, matches, leftOut}; None = no catalog.
     catalog: dict[str, Any] | None
     catalog_detail: str
+    # The visit calendar: {now, timezone, hours, slotMinutes, slots, slotKeys, upcoming}; None = no calendar.
+    calendar: dict[str, Any] | None
+    calendar_detail: str
+    # A visit the scheduler booked, moved or cancelled: {action, slot, project}. The pipeline carries it out.
+    visit: dict[str, Any] | None
     blocked: bool  # set by guardrails; the graph replies safely and stops
     qualification: dict[str, str]  # answers so far, keys from the industry template
     pending_approval_id: str | None

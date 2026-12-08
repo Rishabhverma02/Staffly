@@ -17,7 +17,13 @@ from app.catalog.matching import ProjectInfo
 from app.knowledge.search import KnowledgeSearch
 
 # What each node is, for the Traces page.
-_NODE_KIND = {"guardrails": "guardrail", "router": "agent", "knowledge": "retrieval", "projects": "tool"}
+_NODE_KIND = {
+    "guardrails": "guardrail",
+    "router": "agent",
+    "knowledge": "retrieval",
+    "projects": "tool",
+    "visits": "tool",
+}
 REPLY_NODES = {"sales", "support", "scheduler", "safe_reply"}
 
 
@@ -53,12 +59,16 @@ def describe(node: str, update: dict[str, Any]) -> tuple[str, str]:
         return update.get("knowledge_detail") or "Searched the knowledge base", "ok"
     if node == "projects":
         return update.get("catalog_detail") or "Matched projects", "ok"
+    if node == "visits":
+        return update.get("calendar_detail") or "Loaded the calendar", "ok"
     usage = update.get("usage") or {}
     via = f" · {usage['detail']}" if usage.get("detail") else ""
     if node == "router":
         return f"intent={update.get('intent', 'other')}{via}", "ok"
     reply = update.get("reply") or ""
     parts = [f"Reply drafted ({len(reply)} characters)" if reply else "No reply written"]
+    if visit := update.get("visit"):
+        parts.append(f"{_VISIT_DONE[visit['action']]} {visit.get('slot') or ''}".rstrip())
     if update.get("interests"):
         parts.append("interested in " + ", ".join(update["interests"]))
     if update.get("sources"):
@@ -68,6 +78,9 @@ def describe(node: str, update: dict[str, Any]) -> tuple[str, str]:
     if update.get("handoff_reason"):
         parts.append(f"asked for a person: {update['handoff_reason']}")
     return "; ".join(parts) + via, "ok"
+
+
+_VISIT_DONE = {"book": "booked a visit", "move": "moved the visit to", "cancel": "cancelled the visit"}
 
 
 class GraphFailed(Exception):
@@ -86,17 +99,21 @@ async def run_graph(
     models: Models | None | object = _DEFAULT,
     knowledge: KnowledgeSearch | None = None,
     catalog: Callable[[], Awaitable[list[ProjectInfo]]] | None = None,
+    calendar: Callable[[], Awaitable[dict[str, Any]]] | None = None,
 ) -> GraphRun:
     """Run the graph. `models` defaults to the configured LLM (None: no LLM, no reply).
 
     `knowledge` searches the business's documents; without it the agents have no business facts.
     `catalog` loads the business's projects for matching; without it no projects are recommended.
+    `calendar` loads the free visit slots and the customer's visit; without it nothing can be booked.
     """
     if models is _DEFAULT:
         models = get_models()
     run = GraphRun(state=dict(state))
     started = last = time.perf_counter()
-    config = {"configurable": {"models": models, "knowledge": knowledge, "catalog": catalog}}
+    config = {
+        "configurable": {"models": models, "knowledge": knowledge, "catalog": catalog, "calendar": calendar}
+    }
     try:
         async for chunk in _graph().astream(state, config, stream_mode="updates"):
             for node, update in chunk.items():

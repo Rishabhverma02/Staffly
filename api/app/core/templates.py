@@ -6,6 +6,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
+from app.schemas.bookings import VisitHoursSettings
+
 TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
 
 
@@ -25,6 +27,8 @@ class IndustryTemplate(BaseModel):
     assistant_title: str = "sales executive"  # how the AI introduces its role
     # How far above a buyer's budget the AI may suggest options, only after asking. 20 = up to 20% more.
     budget_stretch_pct: int = 0
+    # When a {booking_noun} can happen, until the business sets its own hours in Settings.
+    visit_hours: VisitHoursSettings = VisitHoursSettings()
     scoring: dict[str, str] = {}
 
     @property
