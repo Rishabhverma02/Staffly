@@ -17,6 +17,10 @@ class ConversationState(TypedDict, total=False):
     language: str  # "en" | "hi" | "hinglish"
     messages: Annotated[list, add_messages]
     intent: Intent
+    needs: dict[str, Any]  # what the buyer wants (catalog/matching.py BuyerNeeds), from the router
+    # The business's projects matched to the buyer: {projects, names, matches, leftOut}; None = no catalog.
+    catalog: dict[str, Any] | None
+    catalog_detail: str
     blocked: bool  # set by guardrails; the graph replies safely and stops
     qualification: dict[str, str]  # answers so far, keys from the industry template
     pending_approval_id: str | None
@@ -28,5 +32,6 @@ class ConversationState(TypedDict, total=False):
     # What the replying agent learned. The pipeline saves these to the lead.
     answers: dict[str, str]
     score: str | None
+    interests: list[str]  # project names the customer showed interest in, saved to the lead
     handoff_reason: str | None  # the AI wants a person to take over
     usage: dict[str, Any] | None  # the node's LLM call: model, tokens, cost (for the trace)

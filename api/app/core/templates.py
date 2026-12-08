@@ -23,6 +23,8 @@ class IndustryTemplate(BaseModel):
     booking_noun: str = "appointment"
     offering: str = "product or service"  # what customers come to find, e.g. "property"
     assistant_title: str = "sales executive"  # how the AI introduces its role
+    # How far above a buyer's budget the AI may suggest options, only after asking. 20 = up to 20% more.
+    budget_stretch_pct: int = 0
     scoring: dict[str, str] = {}
 
     @property

@@ -4,9 +4,9 @@ inbound message
      │
 guardrails ──blocked──▶ safe_reply ──▶ END
      │
-   router ──▶ knowledge ──┬─ new_enquiry / negotiate ──▶ sales ─────▶ END
-   (intent)   (search the  ├─ question ─────────────────▶ support ───▶ END
-              documents)   └─ book_visit ───────────────▶ scheduler ─▶ END
+   router ──▶ knowledge ──▶ projects ──┬─ new_enquiry / negotiate ──▶ sales ─────▶ END
+   (intent,   (search the   (match the   ├─ question ─────────────────▶ support ───▶ END
+    needs)     documents)    catalog)    └─ book_visit ───────────────▶ scheduler ─▶ END
 """
 
 from langgraph.graph import END, START, StateGraph
@@ -29,6 +29,7 @@ def build_graph():
     g.add_node("safe_reply", nodes.safe_reply)
     g.add_node("router", nodes.router)
     g.add_node("knowledge", nodes.knowledge)
+    g.add_node("projects", nodes.projects)
     g.add_node("sales", nodes.sales)
     g.add_node("support", nodes.support)
     g.add_node("scheduler", nodes.scheduler)
@@ -36,7 +37,8 @@ def build_graph():
     g.add_edge(START, "guardrails")
     g.add_conditional_edges("guardrails", lambda s: "safe_reply" if s.get("blocked") else "router")
     g.add_edge("router", "knowledge")
-    g.add_conditional_edges("knowledge", lambda s: _ROUTES[s.get("intent", "other")])
+    g.add_edge("knowledge", "projects")
+    g.add_conditional_edges("projects", lambda s: _ROUTES[s.get("intent", "other")])
     for leaf in ("safe_reply", "sales", "support", "scheduler"):
         g.add_edge(leaf, END)
 

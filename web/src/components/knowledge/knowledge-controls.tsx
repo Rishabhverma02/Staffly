@@ -4,6 +4,7 @@
 // the AI would read for a question.
 
 import { FileUp, Search, Trash2, Upload } from "lucide-react";
+import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
   uploadDocumentAction,
   type ActionResult,
   type SearchResult,
+  type UploadResult,
 } from "@/lib/actions";
 import { formatBytes } from "@/lib/format";
 import { MAX_UPLOAD_BYTES, UPLOAD_EXTENSIONS } from "@/lib/knowledge";
@@ -22,7 +24,7 @@ const field =
   "mt-1 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none placeholder:text-muted focus:border-accent";
 const labelClass = "block text-xs text-muted";
 
-function Feedback({ result, done }: { result: ActionResult | null; done: string }) {
+function Feedback({ result, done }: { result: ActionResult | UploadResult | null; done: React.ReactNode }) {
   if (!result) return null;
   return result.ok ? (
     <p role="status" className="text-xs text-muted">
@@ -38,7 +40,7 @@ function Feedback({ result, done }: { result: ActionResult | null; done: string 
 export function UploadForm() {
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [result, setResult] = useState<ActionResult | null>(null);
+  const [result, setResult] = useState<UploadResult | null>(null);
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -111,10 +113,23 @@ export function UploadForm() {
             The file is larger than 10 MB.
           </p>
         ) : (
-          <Feedback result={result} done="Added. The AI can use it from the next message." />
+          <Feedback result={result} done={<UploadDone found={result?.ok ? result.projectsFound : []} />} />
         )}
       </div>
     </form>
+  );
+}
+
+function UploadDone({ found }: { found: string[] }) {
+  if (!found.length) return <>Added. The AI can use it from the next message.</>;
+  return (
+    <>
+      Added. Found {found.length === 1 ? "a project" : `${found.length} projects`} in it: {found.join(", ")}.{" "}
+      <Link href="/projects" className="font-medium text-accent hover:underline">
+        Check the details
+      </Link>{" "}
+      before the AI suggests {found.length === 1 ? "it" : "them"}.
+    </>
   );
 }
 

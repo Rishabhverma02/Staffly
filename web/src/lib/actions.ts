@@ -8,9 +8,11 @@ import { redirect } from "next/navigation";
 import { api } from "./api";
 import { ApiError } from "./api-client";
 import { MAX_UPLOAD_BYTES } from "./knowledge";
+import { projectFromDraft, type ProjectDraft } from "./projects";
 import type {
   ConversationStatus,
   KnowledgeSearchResult,
+  ProjectExtraction,
   LeadScore,
   LeadStage,
   PersonaGender,
@@ -99,11 +101,18 @@ export async function updatePersonaAction(_previous: ActionResult | null, form: 
 
 // ---- Knowledge base ------------------------------------------------------------------------------
 
-export async function uploadDocumentAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+export type UploadResult = { ok: true; projectsFound: string[] } | { ok: false; error: string };
+
+/** Add a file. The AI also looks for projects in it; their names come back so the owner can review them. */
+export async function uploadDocumentAction(_previous: UploadResult | null, form: FormData): Promise<UploadResult> {
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a file first." };
   if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: "The file is larger than 10 MB." };
-  return run(() => api.uploadDocument(file));
+  let projectsFound: string[] = [];
+  const outcome = await run(async () => {
+    projectsFound = (await api.uploadDocument(file)).projectsFound ?? [];
+  });
+  return outcome.ok ? { ok: true, projectsFound } : outcome;
 }
 
 export async function addTextDocumentAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -130,6 +139,42 @@ export async function searchKnowledgeAction(_previous: SearchResult | null, form
     if (error instanceof ApiError) return { ok: false, error: error.message };
     throw error;
   }
+}
+
+// ---- Projects ------------------------------------------------------------------------------------
+
+/** Add a project (no id) or save changes to one. Saving marks a project found in a document as reviewed. */
+export async function saveProjectAction(projectId: string | null, draft: ProjectDraft): Promise<ActionResult> {
+  const checked = projectFromDraft(draft);
+  if (!checked.ok) return checked;
+  return run(() =>
+    projectId ? api.updateProject(projectId, checked.body) : api.createProject(checked.body),
+  );
+}
+
+/** Inactive projects stay saved but the AI stops suggesting them, e.g. when sold out. */
+export async function setProjectActiveAction(projectId: string, isActive: boolean): Promise<ActionResult> {
+  return run(() => api.updateProject(projectId, { isActive }));
+}
+
+/** The details found in a document are right as they are. */
+export async function markProjectReviewedAction(projectId: string): Promise<ActionResult> {
+  return run(() => api.updateProject(projectId, { needsReview: false }));
+}
+
+export async function deleteProjectAction(projectId: string): Promise<ActionResult> {
+  return run(() => api.deleteProject(projectId));
+}
+
+export type ExtractionResult = { ok: true; result: ProjectExtraction } | { ok: false; error: string };
+
+/** Read every document in the knowledge base for projects. */
+export async function extractProjectsAction(): Promise<ExtractionResult> {
+  let result: ProjectExtraction | undefined;
+  const outcome = await run(async () => {
+    result = await api.extractProjects();
+  });
+  return outcome.ok && result ? { ok: true, result } : { ok: false, error: outcome.error ?? "Something went wrong." };
 }
 
 // ---- Test chat -----------------------------------------------------------------------------------

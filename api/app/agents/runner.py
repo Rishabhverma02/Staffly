@@ -5,6 +5,7 @@ mid-run still leaves the steps that did run. Nothing here touches the database.
 """
 
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
@@ -12,10 +13,11 @@ from typing import Any
 from app.agents.graph import build_graph
 from app.agents.llm import Models, get_models
 from app.agents.state import ConversationState
+from app.catalog.matching import ProjectInfo
 from app.knowledge.search import KnowledgeSearch
 
 # What each node is, for the Traces page.
-_NODE_KIND = {"guardrails": "guardrail", "router": "agent", "knowledge": "retrieval"}
+_NODE_KIND = {"guardrails": "guardrail", "router": "agent", "knowledge": "retrieval", "projects": "tool"}
 REPLY_NODES = {"sales", "support", "scheduler", "safe_reply"}
 
 
@@ -49,12 +51,16 @@ def describe(node: str, update: dict[str, Any]) -> tuple[str, str]:
         return "Input clean", "ok"
     if node == "knowledge":
         return update.get("knowledge_detail") or "Searched the knowledge base", "ok"
+    if node == "projects":
+        return update.get("catalog_detail") or "Matched projects", "ok"
     usage = update.get("usage") or {}
     via = f" · {usage['detail']}" if usage.get("detail") else ""
     if node == "router":
         return f"intent={update.get('intent', 'other')}{via}", "ok"
     reply = update.get("reply") or ""
     parts = [f"Reply drafted ({len(reply)} characters)" if reply else "No reply written"]
+    if update.get("interests"):
+        parts.append("interested in " + ", ".join(update["interests"]))
     if update.get("sources"):
         parts.append("cited " + ", ".join(f"[{n}]" for n in update["sources"]))
     if update.get("answers"):
@@ -79,16 +85,18 @@ async def run_graph(
     state: ConversationState,
     models: Models | None | object = _DEFAULT,
     knowledge: KnowledgeSearch | None = None,
+    catalog: Callable[[], Awaitable[list[ProjectInfo]]] | None = None,
 ) -> GraphRun:
     """Run the graph. `models` defaults to the configured LLM (None: no LLM, no reply).
 
     `knowledge` searches the business's documents; without it the agents have no business facts.
+    `catalog` loads the business's projects for matching; without it no projects are recommended.
     """
     if models is _DEFAULT:
         models = get_models()
     run = GraphRun(state=dict(state))
     started = last = time.perf_counter()
-    config = {"configurable": {"models": models, "knowledge": knowledge}}
+    config = {"configurable": {"models": models, "knowledge": knowledge, "catalog": catalog}}
     try:
         async for chunk in _graph().astream(state, config, stream_mode="updates"):
             for node, update in chunk.items():

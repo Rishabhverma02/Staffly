@@ -17,6 +17,7 @@ export function makeLead(overrides: Partial<Lead> = {}): Lead {
     stage: "new",
     score: "warm",
     qualification: {},
+    interests: [],
     firstReplySeconds: 14,
     ownerUserId: null,
     createdAt: minutesAgo(120),

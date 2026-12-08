@@ -133,8 +133,16 @@ describe("Learned", () => {
     const panel = screen.getByRole("region", { name: "What the AI learned" });
     expect(within(panel).getByText("1.2 Cr")).toBeInTheDocument();
     expect(within(panel).getByText("Baner")).toBeInTheDocument();
-    expect(within(panel).getAllByText("Not yet")).toHaveLength(3); // configuration, timeline, purpose
+    expect(within(panel).getAllByText("Not yet")).toHaveLength(4); // configuration, timeline, purpose, interest
     expect(within(panel).getByText("Qualified")).toBeInTheDocument();
     expect(within(panel).getByText("Hot")).toBeInTheDocument();
+  });
+
+  it("shows the projects the customer was interested in", async () => {
+    const { Learned } = await import("./test-chat-view");
+    const { makeLead } = await import("@/test/fixtures");
+    render(<Learned lead={makeLead({ interests: ["Green Meadows", "Skyline Towers"] })} />);
+    const panel = screen.getByRole("region", { name: "What the AI learned" });
+    expect(within(panel).getByText("Green Meadows, Skyline Towers")).toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ from app.api.routes import (
     health,
     knowledge,
     leads,
+    projects,
     stats,
     tenant,
     test_chat,
@@ -50,3 +51,4 @@ app.include_router(traces.router, prefix="/v1/traces", tags=["traces"])
 app.include_router(test_chat.router, prefix="/v1/test-chat", tags=["test chat"])
 app.include_router(approvals.router, prefix="/v1/approvals", tags=["approvals"])
 app.include_router(knowledge.router, prefix="/v1/knowledge", tags=["knowledge base"])
+app.include_router(projects.router, prefix="/v1/projects", tags=["projects"])

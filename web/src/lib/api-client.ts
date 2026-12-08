@@ -9,6 +9,10 @@ import type {
   ConversationStatus,
   KnowledgeDocument,
   KnowledgeSearchResult,
+  Project,
+  ProjectCreate,
+  ProjectExtraction,
+  ProjectUpdate,
   Language,
   Lead,
   LeadCreate,
@@ -136,6 +140,13 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
     deleteDocument: (id: string) => request<void>("DELETE", `/v1/knowledge/documents/${encodeURIComponent(id)}`),
     searchKnowledge: (query: string) =>
       request<KnowledgeSearchResult>("POST", "/v1/knowledge/search", { body: { query } }),
+
+    listProjects: () => request<Project[]>("GET", "/v1/projects"),
+    createProject: (body: ProjectCreate) => request<Project>("POST", "/v1/projects", { body }),
+    updateProject: (id: string, body: ProjectUpdate) =>
+      request<Project>("PATCH", `/v1/projects/${encodeURIComponent(id)}`, { body }),
+    deleteProject: (id: string) => request<void>("DELETE", `/v1/projects/${encodeURIComponent(id)}`),
+    extractProjects: () => request<ProjectExtraction>("POST", "/v1/projects/extract"),
 
     listTestChats: () => request<Page<Conversation>>("GET", "/v1/test-chat"),
     startTestChat: () => request<ConversationDetail>("POST", "/v1/test-chat"),

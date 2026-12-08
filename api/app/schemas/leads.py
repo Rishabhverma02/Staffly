@@ -91,6 +91,7 @@ class LeadOut(APIModel):
     stage: LeadStage
     score: LeadScore
     qualification: dict[str, str]
+    interests: list[str]  # the business's projects the customer showed interest in
     first_reply_seconds: int | None
     owner_user_id: UUID | None
     created_at: datetime

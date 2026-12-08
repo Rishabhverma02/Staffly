@@ -2,7 +2,7 @@
 
     customer message ─▶ store (dedupe by channel id) ─▶ AI allowed here? ──no──▶ trace "skipped"
                                                            │ yes
-                              run agents (guardrails ▶ router ▶ knowledge search ▶ agent)
+                  run agents (guardrails ▶ router ▶ knowledge search ▶ project matching ▶ agent)
                                                            │
                          reply stored + trace ◀── ok ──────┼── blocked / error ──▶ chat goes to a person
 
@@ -25,6 +25,7 @@ from app.guardrails.pii import mask_pii
 from app.knowledge.search import SNIPPET_CHARS
 from app.services.conversations import add_message
 from app.services.knowledge import scoped_search
+from app.services.projects import active_projects
 
 log = logging.getLogger(__name__)
 
@@ -100,6 +101,7 @@ async def run_agents(
                 "qualification": dict(lead.qualification) if lead else {},
             },
             knowledge=scoped_search(scope),
+            catalog=lambda: active_projects(scope),
         )
     except GraphFailed as failure:
         log.exception("Agent run failed for conversation %s", convo.id)
@@ -168,6 +170,8 @@ def _update_lead(lead: Lead, state: dict, template_id: str) -> None:
     """Save what the AI learned: qualification answers, the score, and the stage once qualified."""
     if answers := state.get("answers"):
         lead.qualification = {**(lead.qualification or {}), **answers}  # a new dict, so the change is saved
+    if interests := state.get("interests"):
+        lead.interests = list(dict.fromkeys([*(lead.interests or []), *interests]))[-10:]  # a new list: saved
     if state.get("score") in _SCORES:
         lead.score = state["score"]
     template = get_template(template_id)

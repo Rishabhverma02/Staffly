@@ -265,6 +265,12 @@ function LeadPanel({ lead, now }: { lead: Lead; now: Date }) {
             <dd className="text-right">{value}</dd>
           </div>
         ))}
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted">Interested in</dt>
+          <dd className={cn("text-right", !lead.interests.length && "text-muted italic")}>
+            {lead.interests.length ? lead.interests.join(", ") : "No project yet"}
+          </dd>
+        </div>
       </dl>
 
       <h3 className="mt-6 text-xs font-medium text-muted">Details</h3>

@@ -27,6 +27,8 @@ stages: [new, qualified, visit_booked, negotiation, won, lost]
 booking_noun: site visit
 offering: property
 assistant_title: property consultant  # the role the AI assistant plays
+# Options up to this much above the buyer's budget may be offered, but only after asking if they can stretch.
+budget_stretch_pct: 20
 
 scoring:
   hot: "budget, location and timeline within 3 months are all known"

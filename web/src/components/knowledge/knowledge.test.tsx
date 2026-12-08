@@ -58,7 +58,7 @@ describe("DocumentsTable", () => {
 
 describe("UploadForm", () => {
   it("uploads the chosen file", async () => {
-    actions.uploadDocumentAction.mockResolvedValue({ ok: true });
+    actions.uploadDocumentAction.mockResolvedValue({ ok: true, projectsFound: [] });
     render(<UploadForm />);
     const upload = screen.getByRole("button", { name: /Upload/ });
     expect(upload).toBeDisabled();
@@ -70,6 +70,16 @@ describe("UploadForm", () => {
     const sent = actions.uploadDocumentAction.mock.calls[0][1] as FormData;
     expect((sent.get("file") as File).name).toBe("faq.txt");
     expect(await screen.findByRole("status")).toHaveTextContent("Added. The AI can use it from the next message.");
+  });
+
+  it("names the projects found in the file and links to checking them", async () => {
+    actions.uploadDocumentAction.mockResolvedValue({ ok: true, projectsFound: ["Green Meadows", "Marina Bay"] });
+    render(<UploadForm />);
+    await userEvent.upload(screen.getByLabelText(/Drop a brochure/), new File(["%PDF"], "brochure.pdf"));
+    await userEvent.click(screen.getByRole("button", { name: /Upload/ }));
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Found 2 projects in it: Green Meadows, Marina Bay.");
+    expect(within(status).getByRole("link", { name: "Check the details" })).toHaveAttribute("href", "/projects");
   });
 
   it("stops a file over 10 MB before uploading", async () => {

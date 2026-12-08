@@ -15,6 +15,10 @@ const api = vi.hoisted(() => ({
   addTextDocument: vi.fn(),
   deleteDocument: vi.fn(),
   searchKnowledge: vi.fn(),
+  createProject: vi.fn(),
+  updateProject: vi.fn(),
+  deleteProject: vi.fn(),
+  extractProjects: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 // Next's redirect() navigates by throwing; the fake throws too, so code after it can't run.
@@ -33,6 +37,11 @@ const {
   searchKnowledgeAction,
   uploadDocumentAction,
   createLeadAction,
+  deleteProjectAction,
+  extractProjectsAction,
+  markProjectReviewedAction,
+  saveProjectAction,
+  setProjectActiveAction,
   deleteTestChatAction,
   sendReplyAction,
   sendTestMessageAction,
@@ -246,11 +255,11 @@ describe("updatePersonaAction", () => {
 
 describe("knowledge base", () => {
   it("uploads a chosen file and refreshes the page", async () => {
-    api.uploadDocument.mockResolvedValue({});
+    api.uploadDocument.mockResolvedValue({ projectsFound: ["Green Meadows"] });
     const data = new FormData();
     const file = new File(["FAQ text"], "faq.txt", { type: "text/plain" });
     data.set("file", file);
-    expect(await uploadDocumentAction(null, data)).toEqual({ ok: true });
+    expect(await uploadDocumentAction(null, data)).toEqual({ ok: true, projectsFound: ["Green Meadows"] });
     expect(api.uploadDocument).toHaveBeenCalledWith(expect.objectContaining({ name: "faq.txt" }));
     expect(refresh).toHaveBeenCalled();
   });
@@ -293,5 +302,64 @@ describe("knowledge base", () => {
     expect(api.searchKnowledge).toHaveBeenCalledWith("parking?");
     expect(refresh).not.toHaveBeenCalled();
     expect(await searchKnowledgeAction(null, form({ query: "" }))).toEqual({ ok: false, error: "Type a question first." });
+  });
+});
+
+describe("projects", () => {
+  const draft = {
+    name: " Green Meadows ",
+    city: "Pune",
+    locality: "Baner",
+    status: "under_construction" as const,
+    possession: "",
+    configurations: [{ label: "2 BHK", carpetSqft: "650", priceMinLakh: "45", priceMaxLakh: "52" }],
+    highlights: "Near IT park\n\n- Clubhouse",
+    investmentPoints: "",
+  };
+
+  it("adds a project with prices turned from lakh into rupees", async () => {
+    api.createProject.mockResolvedValue({});
+    expect(await saveProjectAction(null, draft)).toEqual({ ok: true });
+    expect(api.createProject).toHaveBeenCalledWith({
+      name: "Green Meadows",
+      city: "Pune",
+      locality: "Baner",
+      status: "under_construction",
+      possession: null,
+      configurations: [{ label: "2 BHK", carpetSqft: 650, priceMinInr: 4_500_000, priceMaxInr: 5_200_000 }],
+      highlights: ["Near IT park", "Clubhouse"],
+      investmentPoints: [],
+    });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("saves changes to a project, and checks what was typed first", async () => {
+    api.updateProject.mockResolvedValue({});
+    expect(await saveProjectAction("p1", draft)).toEqual({ ok: true });
+    expect(api.updateProject).toHaveBeenCalledWith("p1", expect.objectContaining({ name: "Green Meadows" }));
+    expect(await saveProjectAction("p1", { ...draft, city: " " })).toEqual({
+      ok: false,
+      error: "Which city is the project in?",
+    });
+    expect(api.updateProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("switches suggesting on and off, marks as reviewed and removes", async () => {
+    api.updateProject.mockResolvedValue({});
+    api.deleteProject.mockResolvedValue(undefined);
+    await setProjectActiveAction("p1", false);
+    await markProjectReviewedAction("p1");
+    await deleteProjectAction("p1");
+    expect(api.updateProject).toHaveBeenNthCalledWith(1, "p1", { isActive: false });
+    expect(api.updateProject).toHaveBeenNthCalledWith(2, "p1", { needsReview: false });
+    expect(api.deleteProject).toHaveBeenCalledWith("p1");
+  });
+
+  it("finds projects in documents, or says why it couldn't", async () => {
+    const result = { created: ["Green Meadows"], updated: [], unchanged: [], detail: "Found 1 new project." };
+    api.extractProjects.mockResolvedValue(result);
+    expect(await extractProjectsAction()).toEqual({ ok: true, result });
+    api.extractProjects.mockRejectedValue(new ApiError(503, "The AI isn't set up."));
+    expect(await extractProjectsAction()).toEqual({ ok: false, error: "The AI isn't set up." });
   });
 });

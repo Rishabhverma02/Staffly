@@ -28,9 +28,9 @@ Anything risky goes to a person for approval first.
                  ┌─────────────────────────────────────────────────────┐
                  │  Celery worker: LangGraph agent run                 │
                  │                                                     │
-                 │  guardrails ─▶ router ─▶ knowledge ─┬─▶ sales     ─┐│
-                 │   (injection,           (search the   ├─▶ support   ─┼▶ reply
-                 │    PII mask)             documents)   └─▶ scheduler ─┘│
+                 │  guardrails ─▶ router ─▶ knowledge ─▶ projects ─┬─▶ sales    │
+                 │   (injection,           (search the    (match    ├─▶ support  │
+                 │    PII mask)             documents)     buyer)   └─▶ scheduler│
                  │                                                     │
                  │  tools: calendar · CRM · WhatsApp/Gmail send ·      │
                  │         knowledge search · approvals.create         │
@@ -54,6 +54,7 @@ Anything risky goes to a person for approval first.
 | `web/src/lib/template.ts` | The active industry template on the frontend. |
 | `api/app/api/routes/` | HTTP endpoints: webhooks, leads, approvals, health. |
 | `api/app/agents/` | LangGraph state, nodes and graph wiring; prompts; the LLM provider layer (`llm.py`). |
+| `api/app/catalog/` | The business's projects: matching them to a buyer's needs by fixed rules (`matching.py`) and reading them out of documents with the LLM (`extraction.py`). Storing them is `app/services/projects.py`. |
 | `api/app/knowledge/` | Knowledge base parts: reading files (`extract.py`), splitting into passages (`chunking.py`), the embedding provider (`embeddings.py`) and merging search rankings (`search.py`). Storing and searching is `app/services/knowledge.py`. |
 | `api/app/guardrails/` | Prompt-injection check, PII masking, approval policy. |
 | `api/app/templates/` | Industry templates (YAML): qualification fields, stages, scoring, approval policy, follow-ups. |
@@ -70,22 +71,27 @@ Anything risky goes to a person for approval first.
    answers and the lead's long-term memory summary.
 3. **Guardrails.** Prompt-injection check, then PII masking before any text reaches an LLM.
 4. **Route.** The router classifies intent with a structured output: new enquiry, question,
-   booking or negotiation.
+   booking or negotiation. It also notes what the buyer wants so far (city, areas, budget, configuration,
+   living or investment, and whether they agreed to go above budget or look at another city).
 5. **Search.** The knowledge base is searched for the customer's message (with the previous one when
    it's a short follow-up like "Uska price?"). The best passages go to whichever agent replies.
-6. **Act.** The chosen agent:
-   - **Sales** asks the next missing qualification question, scores the lead and moves its stage.
+6. **Match projects.** Code, not the LLM, picks which of the business's active, reviewed projects suit the
+   buyer (see *Consultative selling* below). Up to three go to the agent, each marked as fitting, a stretch,
+   or in another city.
+7. **Act.** The chosen agent:
+   - **Sales** understands what the buyer needs, recommends a matching project with reasons that fit
+     them, scores the lead and notes which projects they're interested in.
    - **Support** answers questions from the knowledge base and cites the documents it used.
    - **Scheduler** checks the calendar, offers slots and books.
-7. **Approve if risky.** If an action breaks the template's approval policy (for example a discount above 2%),
+8. **Approve if risky.** If an action breaks the template's approval policy (for example a discount above 2%),
    the agent creates an approval and the run **pauses** at a LangGraph interrupt. The checkpoint
    is stored in Postgres. When a person approves in the dashboard, the run resumes and carries out the exact
    stored action. If they reject it, the agent sends a safe reply instead.
-8. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
+9. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
    and record the run's trace (each step with its time and cost) in the `agent_runs` table, shown on the
    dashboard's *Agent traces* page. Langfuse comes later for deeper LLM analysis.
 
-Steps 2 to 8 are one function, `app/services/pipeline.py`, used by every channel. If the AI is paused on a
+Steps 2 to 9 are one function, `app/services/pipeline.py`, used by every channel. If the AI is paused on a
 conversation (a person took over, or it's closed) the run is recorded as *skipped* and nothing is sent. If a
 message is blocked or a run fails, the conversation goes to a person; the customer's message is never lost.
 
@@ -135,6 +141,24 @@ message is blocked or a run fails, the conversation goes to a person; the custom
   only passages from the current model are compared by meaning. Uploads are processed in the request:
   documents are small and the person uploading waits for the result. A reranking model can be added
   later if search quality needs it.
+- **Consultative selling, with rules in code.** A good salesperson sells what fits, not everything. The
+  LLM understands the buyer and writes the pitch, but which projects may be suggested is decided by
+  `app/catalog/matching.py`, so the rules always hold:
+  - Someone buying a home to live in only sees projects in their city. An investor may be shown other
+    cities, but the agent asks first ("would you consider investing in Navi Mumbai?") and names the
+    project only after a yes.
+  - Configurations within the budget come first. Up to `budget_stretch_pct` above it (20% for real
+    estate, set in the template) are offered only after asking whether they could stretch; once the buyer
+    says no, those projects are dropped. Anything dearer is never suggested.
+  - Until the buyer agrees, the prompt tells the agent not to name a stretch or other-city project, and the
+    last check before replying repeats it: models follow the end of a prompt most closely.
+  - If nothing fits, the agent says so honestly and never pushes. Once the buyer's city and budget are known, code hands the chat to a person with a summary of what they want, so "the team will reach out" is a real promise.
+  The project list is authoritative: where it and a document disagree on a price, the list wins.
+- **Projects from documents, checked by a person.** When a document is added, the LLM reads it for
+  projects (name, place, status, configurations with prices, selling points) and saves new ones marked
+  *needs review*. The AI only recommends a project once the business has checked it, because a price
+  misread from a brochure would be quoted to buyers. Projects the business has edited are never changed
+  by a later extraction. Owners can also add projects by hand; prices are typed in lakh and stored in rupees.
 - **Measured, not guessed.** Every prompt change runs a fixed eval set in CI. The dashboard tracks
   pass rate, cost per conversation and latency. Those numbers become the resume bullets.
 

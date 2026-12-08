@@ -23,6 +23,15 @@ from app.schemas.knowledge import (
     TextDocumentCreate,
 )
 from app.schemas.leads import LeadCreate, LeadOut, LeadScore, LeadStage, LeadUpdate, normalize_phone
+from app.schemas.projects import (
+    ProjectConfiguration,
+    ProjectCreate,
+    ProjectExtraction,
+    ProjectOut,
+    ProjectSource,
+    ProjectStatus,
+    ProjectUpdate,
+)
 from app.schemas.stats import DailyCount, FunnelStep, OverviewStats
 from app.schemas.tenant import Persona, PersonaUpdate, TenantOut
 from app.schemas.traces import AgentRunOut, RunStatus, TestChatReply, TraceStep
@@ -59,6 +68,13 @@ __all__ = [
     "OverviewStats",
     "Page",
     "PassageOut",
+    "ProjectConfiguration",
+    "ProjectCreate",
+    "ProjectExtraction",
+    "ProjectOut",
+    "ProjectSource",
+    "ProjectStatus",
+    "ProjectUpdate",
     "Persona",
     "PersonaUpdate",
     "RunStatus",

@@ -24,6 +24,15 @@ from app.agents.prompts import (
     safe_reply_messages,
 )
 from app.agents.state import ConversationState
+from app.catalog.extraction import name_key
+from app.catalog.matching import (
+    BuyerNeeds,
+    Match,
+    ProjectInfo,
+    match_projects,
+    needs_from_answers,
+    price_range,
+)
 from app.core.templates import IndustryTemplate, get_template
 from app.guardrails.injection import looks_like_injection
 from app.knowledge.search import KnowledgeSearch, search_query
@@ -41,6 +50,10 @@ def _models(config: RunnableConfig | None) -> Models | None:
 
 def _knowledge_search(config: RunnableConfig | None) -> KnowledgeSearch | None:
     return ((config or {}).get("configurable") or {}).get("knowledge")
+
+
+def _catalog_loader(config: RunnableConfig | None):
+    return ((config or {}).get("configurable") or {}).get("catalog")
 
 
 def _last_text(state: ConversationState) -> str:
@@ -72,21 +85,24 @@ def guardrails(state: ConversationState) -> ConversationState:
 
 async def router(state: ConversationState, config: RunnableConfig) -> ConversationState:
     models = _models(config)
+    known = state.get("qualification") or {}
+    fallback_needs = needs_from_answers(known).model_dump()  # what the saved answers say
     if models is None:
-        return {"intent": _rule_intent(_last_text(state)), "usage": None}
+        return {"intent": _rule_intent(_last_text(state)), "needs": fallback_needs, "usage": None}
     template = get_template(state["template_id"])
     try:
         business = state.get("business_name", "the business")
         decision, usage = await models.fast.structured(
-            RouteDecision, router_messages(business, template, _history(state))
+            RouteDecision, router_messages(business, template, _history(state), known)
         )
     except Exception as error:  # routing by keywords is good enough to keep the reply coming
         log.warning("Router LLM failed; using keyword rules", exc_info=True)
         return {
             "intent": _rule_intent(_last_text(state)),
+            "needs": fallback_needs,
             "usage": {"detail": f"LLM failed ({type(error).__name__}); used keyword rules", "costInr": 0.0},
         }
-    return {"intent": decision.intent, "usage": _usage(usage)}
+    return {"intent": decision.intent, "needs": decision.needs.model_dump(), "usage": _usage(usage)}
 
 
 async def knowledge(state: ConversationState, config: RunnableConfig) -> ConversationState:
@@ -110,6 +126,86 @@ async def knowledge(state: ConversationState, config: RunnableConfig) -> Convers
         for n, p in enumerate(result.passages, start=1)
     ]
     return {"knowledge": passages, "knowledge_detail": result.detail}
+
+
+async def projects(state: ConversationState, config: RunnableConfig) -> ConversationState:
+    """Match the business's projects to what the buyer wants, by rules in code (catalog/matching.py)."""
+    load = _catalog_loader(config)
+    if load is None:
+        return {"catalog": None, "catalog_detail": "No project list for this chat"}
+    try:
+        catalog: list[ProjectInfo] = await load()
+    except Exception as error:
+        log.warning("Loading projects failed", exc_info=True)
+        return {"catalog": None, "catalog_detail": f"Couldn't load projects ({type(error).__name__})"}
+    if not catalog:
+        return {"catalog": {"projects": 0}, "catalog_detail": "No projects in the catalog yet"}
+
+    needs = BuyerNeeds.model_validate(state.get("needs") or {})
+    template = get_template(state["template_id"])
+    result = match_projects(needs, catalog, stretch_pct=template.budget_stretch_pct)
+    return {
+        "catalog": {
+            "projects": result.projects,
+            "names": [p.name for p in catalog],
+            "matches": [_match_for_prompt(m) for m in result.matches],
+            "leftOut": result.left_out,
+            # Whether the customer agreed to look above their budget or in another city (None: not asked)
+            "stretchAgreed": needs.open_to_stretch,
+            "otherCityAgreed": needs.open_to_other_cities,
+            "city": needs.city,
+            # Nothing suits, and we know where and for how much: the team takes it from here.
+            "noMatch": _buyer_summary(needs)
+            if not result.matches and needs.city and needs.budget_max_lakh
+            else None,
+        },
+        "catalog_detail": _describe_matching(needs, result.matches, result.projects, result.left_out),
+    }
+
+
+def _match_for_prompt(match: Match) -> dict[str, Any]:
+    p = match.project
+    return {
+        "name": p.name,
+        "city": p.city,
+        "locality": p.locality,
+        "status": p.status.replace("_", " "),
+        "possession": p.possession,
+        "fit": match.fit,
+        "extraLakh": match.extra_lakh,
+        "configurations": [
+            {"label": c.label, "carpetSqft": c.carpet_sqft, "price": price_range(c)}
+            for c in match.configurations
+        ],
+        "highlights": list(p.highlights),
+        "investmentPoints": list(p.investment_points),
+    }
+
+
+def _buyer_summary(needs: BuyerNeeds) -> str:
+    """ "Navi Mumbai · ≤ 100 L · 2 BHK · living": what the buyer wants, for the trace and the team."""
+    wanted = [
+        needs.city,
+        ", ".join(needs.areas) if needs.areas else None,
+        f"≤ {needs.budget_max_lakh:g} L" if needs.budget_max_lakh else None,
+        needs.configuration,
+        needs.purpose,
+        "no stretch" if needs.open_to_stretch is False else None,
+    ]
+    return " · ".join(w for w in wanted if w) or "nothing yet"
+
+
+def _describe_matching(needs: BuyerNeeds, matches: list[Match], total: int, left_out: dict) -> str:
+    """For the trace: what we know about the buyer and which projects suit."""
+    known = _buyer_summary(needs)
+    labels = {"fits": "fits", "stretch": "stretch", "other_city": "other city"}
+    found = ", ".join(
+        f"{m.project.name} ({labels[m.fit]}{f' +{m.extra_lakh:g} L' if m.extra_lakh else ''})"
+        for m in matches
+    )
+    summary = f"{len(matches)} of {total} suit: {found}" if matches else f"none of {total} suit"
+    out = "; ".join(f"{', '.join(names)} ({reason})" for reason, names in left_out.items())
+    return f"Buyer: {known}. {summary}" + (f"; left out {out}" if out else "")
 
 
 def _rule_intent(text: str) -> str:
@@ -142,12 +238,16 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
             persona=Persona.model_validate(state.get("persona") or {}),
             customer_name=state.get("customer_name"),
             knowledge=state.get("knowledge") or [],
+            catalog=state.get("catalog"),
         ),
     )
     reply = strip_leaked_fields(answer.reply, template)[:MAX_REPLY_CHARS]
     handoff = (answer.handoff_reason or "").strip()[:200] or None
     if not reply:  # nothing to send: a person answers instead
         handoff = handoff or EMPTY_REPLY
+    elif no_match := (state.get("catalog") or {}).get("noMatch"):
+        # The reply told them the team will reach out: make that true, whatever the model decided.
+        handoff = handoff or f"No project fits: {no_match}"
     # Keep only new answers to this industry's questions that the customer actually gave.
     said = " ".join(m["content"] for m in _history(state) if m["role"] == "user").lower()
     answers = {
@@ -160,9 +260,17 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
     }
     numbers = {p["n"] for p in state.get("knowledge") or []}
     sources = sorted({n for n in answer.sources if n in numbers}) if reply else []
+    # Only real project names: the catalog's spelling, never one the model made up.
+    names = {name_key(n): n for n in (state.get("catalog") or {}).get("names") or []}
+    chosen = [names[k] for n in answer.interested_in if (k := name_key(n)) in names]
+    # A customer who names a project is interested in it, whether or not the model noted it.
+    latest = next((m["content"] for m in reversed(_history(state)) if m["role"] == "user"), "")
+    named = [name for key, name in names.items() if len(key) >= 4 and key in name_key(latest)]
+    interests = list(dict.fromkeys([*chosen, *named]))
     return {
         "reply": reply,
         "sources": sources,
+        "interests": interests,
         "answers": answers,
         "score": answer.score,
         "handoff_reason": handoff,

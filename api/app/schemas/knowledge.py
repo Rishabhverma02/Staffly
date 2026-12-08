@@ -19,6 +19,8 @@ class DocumentOut(APIModel):
     chunk_count: int
     error: str | None
     created_at: datetime
+    # Upload only: projects found in it and added to the catalog (or updated there) for review.
+    projects_found: list[str] = []
 
 
 class TextDocumentCreate(APIModel):

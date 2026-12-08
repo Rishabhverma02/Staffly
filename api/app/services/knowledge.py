@@ -18,6 +18,7 @@ from app.knowledge.chunking import split_passages
 from app.knowledge.embeddings import Embedder, get_embedder
 from app.knowledge.extract import UnreadableDocument, document_kind, extract_text
 from app.knowledge.search import TOP_PASSAGES, KnowledgeSearch, Passage, SearchResult, fuse, keywords
+from app.services import projects
 from app.services.errors import Invalid, NotFound
 
 log = logging.getLogger(__name__)
@@ -32,22 +33,24 @@ MAX_TEXT_CHARS = 500_000
 _DEFAULT = object()
 
 
-async def add_file(scope: TenantScope, filename: str, data: bytes, embedder=_DEFAULT) -> Document:
+async def add_file(
+    scope: TenantScope, filename: str, data: bytes, embedder=_DEFAULT, models=_DEFAULT
+) -> Document:
     try:
         kind = document_kind(filename)
         text = extract_text(filename, data)
     except UnreadableDocument as error:
         raise Invalid(str(error)) from None
-    return await _add(scope, filename, kind, text, len(data), embedder)
+    return await _add(scope, filename, kind, text, len(data), embedder, models)
 
 
-async def add_text(scope: TenantScope, name: str, text: str, embedder=_DEFAULT) -> Document:
+async def add_text(scope: TenantScope, name: str, text: str, embedder=_DEFAULT, models=_DEFAULT) -> Document:
     if not text.strip():
         raise Invalid("Write or paste some text first.")
-    return await _add(scope, name.strip() or "Notes", "text", text, len(text.encode()), embedder)
+    return await _add(scope, name.strip() or "Notes", "text", text, len(text.encode()), embedder, models)
 
 
-async def _add(scope: TenantScope, name: str, kind: str, text: str, size: int, embedder) -> Document:
+async def _add(scope: TenantScope, name: str, kind: str, text: str, size: int, embedder, models) -> Document:
     if len(text) > MAX_TEXT_CHARS:
         raise Invalid(f"The document has more than {MAX_TEXT_CHARS:,} characters of text. Split it up.")
     embedder = get_embedder() if embedder is _DEFAULT else embedder
@@ -79,7 +82,21 @@ async def _add(scope: TenantScope, name: str, kind: str, text: str, size: int, e
     doc.chunk_count = len(passages)
     doc.status = "indexed"
     await scope.session.flush()
+    await _find_projects(scope, doc, text, models)
     return doc
+
+
+async def _find_projects(scope: TenantScope, doc: Document, text: str, models) -> None:
+    """Add the projects the document describes to the catalog. Never fails the upload: the owner can
+    run it again from the Projects page."""
+    doc.projects_found = []  # type: ignore[attr-defined]  # reported in the upload's response only
+    try:
+        kwargs = {} if models is _DEFAULT else {"models": models}
+        result = await projects.extract_from_document(scope, doc, text, **kwargs)
+    except Exception:
+        log.warning("Reading %s for projects failed", doc.id, exc_info=True)
+        return
+    doc.projects_found = result.created + result.updated  # type: ignore[attr-defined]
 
 
 async def list_documents(scope: TenantScope) -> list[Document]:

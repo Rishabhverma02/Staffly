@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatInr,
+  formatPriceRange,
   changeVsYesterday,
   clockTime,
   dayLabel,
@@ -86,5 +88,23 @@ describe("formatPercent and changeVsYesterday", () => {
 
   it("has no comparison when yesterday had no leads", () => {
     expect(changeVsYesterday(4, 0)).toBeUndefined();
+  });
+});
+
+describe("formatInr", () => {
+  it("says prices in lakh and crore", () => {
+    expect(formatInr(4_500_000)).toBe("₹45 L");
+    expect(formatInr(4_550_000)).toBe("₹45.5 L");
+    expect(formatInr(10_000_000)).toBe("₹1 Cr");
+    expect(formatInr(11_900_000)).toBe("₹1.19 Cr");
+    expect(formatInr(100_000_000)).toBe("₹10 Cr");
+    expect(formatInr(null)).toBe("Price on request");
+  });
+
+  it("shows a range, or one price when that's all there is", () => {
+    expect(formatPriceRange(4_500_000, 5_200_000)).toBe("₹45 L – ₹52 L");
+    expect(formatPriceRange(4_500_000, null)).toBe("₹45 L");
+    expect(formatPriceRange(4_500_000, 4_500_000)).toBe("₹45 L");
+    expect(formatPriceRange(null, null)).toBe("Price on request");
   });
 });

@@ -138,6 +138,12 @@ export function Learned({ lead }: { lead: Lead }) {
             </dd>
           </div>
         ))}
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted">Interested in</dt>
+          <dd className={cn("text-right", !lead.interests.length && "text-muted italic")}>
+            {lead.interests.length ? lead.interests.join(", ") : "Not yet"}
+          </dd>
+        </div>
       </dl>
     </section>
   );
@@ -147,7 +153,7 @@ export function LastRun({ run }: { run: AgentRun | null }) {
   if (!run) {
     return (
       <p className="text-sm text-muted">
-        After you send a message, the steps the AI took show here: safety check, routing, the knowledge base search and the agent that replied.
+        After you send a message, the steps the AI took show here: safety check, routing, the knowledge base search, project matching and the agent that replied.
       </p>
     );
   }

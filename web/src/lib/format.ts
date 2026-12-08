@@ -51,6 +51,23 @@ export function formatDuration(seconds: number | null | undefined): string {
 }
 
 /** "+919876543210" → "+91 98765 43210". Other countries are shown as stored. */
+const LAKH = 100_000;
+
+/** 85_00_000 → "₹85 L", 1_18_00_000 → "₹1.18 Cr": how prices are said in India. */
+export function formatInr(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) return "Price on request";
+  const trim = (n: number, digits: number) => n.toFixed(digits).replace(/\.?0+$/, "");
+  if (amount >= 100 * LAKH) return `₹${trim(amount / (100 * LAKH), 2)} Cr`;
+  return `₹${trim(amount / LAKH, 1)} L`;
+}
+
+/** "₹45 L – ₹52 L", or one price when only one is known. */
+export function formatPriceRange(min: number | null, max: number | null): string {
+  if (min === null && max === null) return "Price on request";
+  if (min === null || max === null || min === max) return formatInr(min ?? max);
+  return `${formatInr(min)} – ${formatInr(max)}`;
+}
+
 /** 2048 → "2 KB", 3_500_000 → "3.3 MB". */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

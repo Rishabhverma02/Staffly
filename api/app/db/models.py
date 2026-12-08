@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    BigInteger,
     DateTime,
     Float,
     ForeignKey,
@@ -22,6 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     func,
+    true,
 )
 from sqlalchemy import text as sql
 from sqlalchemy.dialects.postgresql import JSONB
@@ -97,6 +99,8 @@ class Lead(TimestampMixin, Base):
     owner_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     # Created by the dashboard's test chat: kept out of the leads list, inbox and stats.
     is_test: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # The business's projects the customer showed interest in, e.g. ["Green Meadows 3 BHK"].
+    interests: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class Conversation(TimestampMixin, Base):
@@ -160,6 +164,35 @@ class Approval(TimestampMixin, Base):
     graph_thread_id: Mapped[str] = mapped_column(String(100))  # the paused LangGraph run to resume
     decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Project(TimestampMixin, Base):
+    """Something the business sells (for real estate, a residential project), with what the AI needs to
+    match it to a buyer: where it is, what it offers at which price, and why someone would buy it.
+
+    Projects are found in uploaded documents by the AI (`needs_review` until the owner saves them) or
+    added by hand. The AI only recommends active projects.
+    """
+
+    __tablename__ = "projects"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    city: Mapped[str] = mapped_column(String(100))
+    locality: Mapped[str | None] = mapped_column(String(200))  # area within the city, e.g. "Baner"
+    status: Mapped[str] = mapped_column(String(30), default="under_construction")  # see schemas/projects.py
+    possession: Mapped[str | None] = mapped_column(String(200))  # as the business says it, e.g. "Dec 2027"
+    # [{"label": "3 BHK", "carpetSqft": 1100, "priceMinInr": 11800000, "priceMaxInr": 13000000}]
+    configurations: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    # The cheapest and dearest configuration, kept in step with `configurations` (for sorting and filters).
+    price_min_inr: Mapped[int | None] = mapped_column(BigInteger)
+    price_max_inr: Mapped[int | None] = mapped_column(BigInteger)
+    highlights: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # selling points
+    investment_points: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    is_active: Mapped[bool] = mapped_column(default=True, server_default=true())  # e.g. off once sold out
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | document
+    needs_review: Mapped[bool] = mapped_column(default=False, server_default=false())
+    source_document_id: Mapped[UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
 
 
 class Document(TimestampMixin, Base):

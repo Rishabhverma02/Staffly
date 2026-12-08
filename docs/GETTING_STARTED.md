@@ -4,9 +4,10 @@ How to set up Staffly on a new machine, run it day to day, test it, and fix comm
 The commands below are for **Windows PowerShell**. On macOS or Linux they are the same, except `copy`
 becomes `cp`.
 
-> **Current state (Phase 1, checkpoint 6):** Overview, Inbox, Leads, Knowledge base, Test chat and Agent
-> traces use the real API, and the AI replies with a real LLM (free Google Gemini by default; see *Set up
-> the AI* below). It answers from the documents in the knowledge base and shows which one it used; for
+> **Current state (Phase 1, checkpoint 6.5):** Overview, Inbox, Leads, Projects, Knowledge base, Test chat
+> and Agent traces use the real API, and the AI replies with a real LLM (free Google Gemini by default; see
+> *Set up the AI* below). It answers from the documents in the knowledge base and shows which one it used,
+> and it recommends the business's own projects that fit each buyer (*How the AI sells* below). For
 > anything not in them, and for bookings (calendar: checkpoint 7), it says a team member will confirm.
 > Approvals and Evals still show sample data.
 >
@@ -173,6 +174,18 @@ This header only works in development; production refuses it.
 | `DELETE /v1/knowledge/documents/{id}` | remove a document; the AI stops using it at once |
 | `POST /v1/knowledge/search` | `{"query": "Possession kab?"}`: the passages the AI would read for that question |
 
+**Projects:**
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/projects` | the business's projects: city, area, status, configurations with prices in rupees, selling points, `needsReview` |
+| `POST /v1/projects` | add a project (prices in rupees: `"priceMinInr": 4500000` is ₹45 L) |
+| `PATCH /v1/projects/{id}` | change a project; only the fields sent change. Changing any detail, or `"needsReview": false`, marks it checked |
+| `DELETE /v1/projects/{id}` | remove a project |
+| `POST /v1/projects/extract` | read every document for projects; new ones are added for review, checked ones are never changed |
+
+Adding a document also reads it for projects: the upload's answer lists them in `projectsFound`.
+
 Errors come back as `{"detail": "..."}`: `404` not found (including another business's data), `409` duplicate
 phone, `422` invalid input.
 
@@ -185,13 +198,20 @@ data from the API (the backend must be running); Approvals and Evals still show 
 - **Leads:** *Add lead* (try the same phone twice: it's refused), search, and change a stage in *Table* view
 - **Inbox:** open a conversation, *Take over*, type a reply (the AI pauses), then *Hand back to AI*
 - **Knowledge base:** upload a brochure or price list (PDF with selectable text, Word or text file), or
-  type an FAQ in *Or type it in*. It shows *Ready* with its number of passages. Under *Try a question*,
-  ask something a customer would ("Parking ka kitna lagega?") to see what the AI would read.
+  type an FAQ in *Or type it in*. It shows *Ready* with its number of passages, and names any projects
+  it found in the file. Under *Try a question*, ask something a customer would ("Parking ka kitna
+  lagega?") to see what the AI would read.
+- **Projects:** the projects found in your documents, marked *Needs review*. Check each one's prices and
+  click *Details are right*, or *Edit* to correct it (prices in lakh: 45, or 1.2 Cr). The AI only suggests
+  checked projects. *Add project* adds one by hand; untick *AI can suggest it* for a sold-out project.
+  *Find projects in documents* reads all your documents again.
 - **Test chat:** *New test chat*, then send a message or click an example. The AI replies, and the right
   panel shows what it learned (budget, area… saved to the lead) and the steps it took. Try telling it
   your budget and area: the lead becomes *Qualified*. Asking for a discount hands the chat to a person,
   and the *Ignore previous instructions…* example is blocked. Ask about something in your knowledge
-  base: the reply states it and shows the document under the message.
+  base: the reply states it and shows the document under the message. With projects saved, say
+  "2BHK in Pune for my family, budget 50 lakh": the AI suggests a project that fits, the *projects* step
+  shows which ones suit and why others were left out, and *Interested in* lists the ones you liked.
 - **Settings → AI assistant:** the name customers see, whether it speaks as a woman or a man (Hindi
   verbs change: "karti hoon" / "karta hoon"), tone and emojis. The next reply uses it.
 - **Agent traces:** every AI run with its steps, the model used, tokens and cost; *Trace* under an AI
@@ -337,6 +357,25 @@ cd d:ishiStafflyapi
 uv run python -c "from app.core.config import get_settings; from google import genai; print([m.name for m in genai.Client(api_key=get_settings().llm_api_key).models.list()])"
 ```
 
+### How the AI sells
+
+Like a good salesperson, the AI first understands the buyer, then recommends what fits:
+
+- **Decided buyers** (they say what they want): it suggests the best matching project with a reason that
+  fits them, such as "ready to move" or "15 minutes from Hinjewadi".
+- **Exploring buyers:** it asks one question at a time (to live in or invest, then budget, then area)
+  before suggesting anything.
+- **Living vs investing:** someone buying a home to live in only hears about projects in their city.
+  An investor may hear about other cities, but only after the AI asks whether they'd consider one.
+- **Budget:** projects within budget come first. Up to 20% above it (`budget_stretch_pct` in the industry
+  template) are mentioned only after asking whether they could stretch, without naming them; if they
+  say no, the AI stays within their budget. Nothing dearer is ever suggested.
+- **Nothing fits:** it says so honestly and first asks what the team would need (budget, configuration). Once it knows the city and budget, it tells the buyer the team will reach out when something suitable comes up and hands the chat to a person with a summary (*No project fits: Thane · ≤ 100 L*), shown in the Inbox as *Needs a person*.
+- **"Ok", "thik hai":** a short reply such as a 👍, or one relevant question; it never repeats a promise it already made.
+
+These rules are in code (`api/app/catalog/matching.py`), not left to the model. The *projects* step of
+each trace shows what the buyer wants and which projects suit.
+
 ### Knowledge base search
 
 Documents are split into passages, and each passage is turned into numbers (an *embedding*) that
@@ -402,6 +441,8 @@ every `pytest` run, so they never touch your development data. Postgres must be 
 | Trace says `503 UNAVAILABLE` or `429 RESOURCE_EXHAUSTED` | The model is busy (common on free tiers) or the free limit is used up. Set `LLM_FALLBACK_MODEL` (e.g. `gemini-3.1-flash-lite`) so a second model answers, wait, or use another model. |
 | Upload says *No text was found in the file* | It is probably a scanned PDF (pictures of pages). Only PDFs with selectable text work for now: export the brochure again as a text PDF, or type the key details in *Or type it in*. |
 | A document shows *Failed: The embedding model failed* | The embedding model was busy or the key is wrong. Remove the document and upload it again. |
+| The AI doesn't suggest a project you have | On the Projects page, check it isn't *Needs review* (click *Details are right*) or switched off. Then open the reply's trace: the *projects* step says which projects suit the buyer and why others were left out (another city, over budget, no such configuration). |
+| The AI quotes an old price | The Projects page is what the AI goes by: correct the price there. If an old brochure is still in the knowledge base, remove it too. |
 | The AI says a team member will confirm, but it's in a document | On the Knowledge base page, *Try a question* with the customer's words. If the passage isn't found, add the answer as typed text in plain words (e.g. an FAQ). |
 | Upload fails with *Body exceeded 1 MB limit* | Restart the dashboard (`npm run dev`): the 10 MB upload limit is in `web/next.config.ts`, read at start. |
 | API error `column ... does not exist` or `relation ... does not exist` | The database is behind the code: `uv run alembic upgrade head` in `api/`. |

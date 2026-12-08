@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  Building2,
   FlaskConical,
   Inbox,
   LayoutDashboard,
@@ -16,6 +17,7 @@ export const navItems = [
   { href: "/inbox", label: "Inbox", Icon: Inbox },
   { href: "/leads", label: "Leads", Icon: Users },
   { href: "/approvals", label: "Approvals", Icon: ShieldCheck, count: approvals.filter((a) => a.status === "pending").length },
+  { href: "/projects", label: "Projects", Icon: Building2 },
   { href: "/knowledge", label: "Knowledge base", Icon: BookOpen },
   { href: "/test-chat", label: "Test chat", Icon: MessageSquareText },
   { href: "/traces", label: "Agent traces", Icon: Activity },

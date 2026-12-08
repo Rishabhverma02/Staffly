@@ -47,7 +47,7 @@ async def test_runner_routes_and_records_every_step(text, intent, agent):
     assert run.state["intent"] == intent
     assert run.replied_by == agent
     assert run.reply
-    assert [s["name"] for s in run.steps] == ["guardrails", "router", "knowledge", agent]
+    assert [s["name"] for s in run.steps] == ["guardrails", "router", "knowledge", "projects", agent]
     assert run.steps[1]["detail"].startswith(f"intent={intent} · test-model")
     assert all(s["durationMs"] >= 0 for s in run.steps)
     assert run.total_ms >= 0 and not run.blocked

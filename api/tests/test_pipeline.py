@@ -107,7 +107,7 @@ async def test_repeated_channel_delivery_is_ignored(scope, convo):
 async def test_agents_see_recent_history_with_pii_masked(scope, convo, monkeypatch):
     seen = {}
 
-    async def fake_run_graph(state, knowledge=None):
+    async def fake_run_graph(state, knowledge=None, catalog=None):
         seen.update(state)
         return runner.GraphRun(state={"reply": "ok", "intent": "other"}, replied_by="sales")
 
@@ -126,7 +126,7 @@ async def test_agents_see_recent_history_with_pii_masked(scope, convo, monkeypat
 async def test_history_is_limited(scope, convo, monkeypatch):
     seen = {}
 
-    async def fake_run_graph(state, knowledge=None):
+    async def fake_run_graph(state, knowledge=None, catalog=None):
         seen.update(state)
         return runner.GraphRun(state={"reply": "ok"}, replied_by="sales")
 
