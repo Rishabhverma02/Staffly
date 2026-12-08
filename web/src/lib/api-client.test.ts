@@ -128,6 +128,38 @@ describe("nullIfNotFound", () => {
   });
 });
 
+describe("knowledge base", () => {
+  it("uploads a file as multipart, without a JSON content type", async () => {
+    const { fetch, api } = client(json({ id: "d1" }, 201));
+    const file = new File(["Possession Dec 2027"], "Brochure.pdf", { type: "application/pdf" });
+    await api.uploadDocument(file);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect([init.method, url]).toEqual(["POST", "http://api.test/v1/knowledge/documents"]);
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(((init.body as FormData).get("file") as File).name).toBe("Brochure.pdf");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  });
+
+  it("lists, adds text, searches and deletes", async () => {
+    const { fetch, api } = client(json([]));
+    await api.listDocuments();
+    await api.addTextDocument({ name: "FAQ", text: "Q: Loan? A: Yes" });
+    await api.searchKnowledge("parking price");
+    const calls = fetch.mock.calls.map((call) => {
+      const [url, init] = call as unknown as [string, RequestInit];
+      return [init.method, url, init.body];
+    });
+    expect(calls).toEqual([
+      ["GET", "http://api.test/v1/knowledge/documents", undefined],
+      ["POST", "http://api.test/v1/knowledge/documents/text", JSON.stringify({ name: "FAQ", text: "Q: Loan? A: Yes" })],
+      ["POST", "http://api.test/v1/knowledge/search", JSON.stringify({ query: "parking price" })],
+    ]);
+    const { fetch: del, api: api2 } = client(new Response(null, { status: 204 }));
+    await api2.deleteDocument("d/1");
+    expect((del.mock.calls[0] as unknown as [string])[0]).toBe("http://api.test/v1/knowledge/documents/d%2F1");
+  });
+});
+
 describe("tenant", () => {
   it("reads the business and patches the persona", async () => {
     const { fetch, api } = client(json({ name: "Rahul", gender: "male", tone: "friendly", emojis: true }));

@@ -4,11 +4,11 @@ How to set up Staffly on a new machine, run it day to day, test it, and fix comm
 The commands below are for **Windows PowerShell**. On macOS or Linux they are the same, except `copy`
 becomes `cp`.
 
-> **Current state (Phase 1, checkpoint 5):** Overview, Inbox, Leads, Test chat and Agent traces use the
-> real API, and the AI replies with a real LLM (free Google Gemini by default; see *Set up the AI* below).
-> The AI doesn't know your projects or prices yet (knowledge base: checkpoint 6) or your calendar
-> (booking: checkpoint 7), so it says a team member will confirm those. Approvals, Knowledge base and
-> Evals still show sample data.
+> **Current state (Phase 1, checkpoint 6):** Overview, Inbox, Leads, Knowledge base, Test chat and Agent
+> traces use the real API, and the AI replies with a real LLM (free Google Gemini by default; see *Set up
+> the AI* below). It answers from the documents in the knowledge base and shows which one it used; for
+> anything not in them, and for bookings (calendar: checkpoint 7), it says a team member will confirm.
+> Approvals and Evals still show sample data.
 >
 > **After every `git pull`, run `uv run alembic upgrade head` in `api/`**: new checkpoints add tables.
 
@@ -163,21 +163,35 @@ This header only works in development; production refuses it.
 | `GET /v1/traces?conversationId=&limit=&offset=` | agent runs, newest first: status, intent, agent, steps, time, cost |
 | `GET /v1/traces/{id}` | one agent run (phone numbers and emails in the customer's text are masked) |
 
+**Knowledge base:**
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/knowledge/documents` | the documents, newest first: status (`indexed` = ready, or `failed` with `error`), size, passages |
+| `POST /v1/knowledge/documents` | upload a PDF, Word (.docx) or text file (form field `file`, up to 10 MB); it is read, split and embedded before this returns |
+| `POST /v1/knowledge/documents/text` | add typed text: `{"name": "FAQ", "text": "..."}` |
+| `DELETE /v1/knowledge/documents/{id}` | remove a document; the AI stops using it at once |
+| `POST /v1/knowledge/search` | `{"query": "Possession kab?"}`: the passages the AI would read for that question |
+
 Errors come back as `{"detail": "..."}`: `404` not found (including another business's data), `409` duplicate
 phone, `422` invalid input.
 
 ### Frontend
 
-Open **http://localhost:3000**. Overview, Inbox, Leads, Test chat and Agent traces show real data from the
-API (the backend must be running); the other pages still show sample data until their checkpoints. Try:
+Open **http://localhost:3000**. Overview, Inbox, Leads, Knowledge base, Test chat and Agent traces show real
+data from the API (the backend must be running); Approvals and Evals still show sample data. Try:
 
 - **Overview:** the numbers, chart and funnel come from your leads; hover the chart for each day's number
 - **Leads:** *Add lead* (try the same phone twice: it's refused), search, and change a stage in *Table* view
 - **Inbox:** open a conversation, *Take over*, type a reply (the AI pauses), then *Hand back to AI*
+- **Knowledge base:** upload a brochure or price list (PDF with selectable text, Word or text file), or
+  type an FAQ in *Or type it in*. It shows *Ready* with its number of passages. Under *Try a question*,
+  ask something a customer would ("Parking ka kitna lagega?") to see what the AI would read.
 - **Test chat:** *New test chat*, then send a message or click an example. The AI replies, and the right
   panel shows what it learned (budget, area… saved to the lead) and the steps it took. Try telling it
   your budget and area: the lead becomes *Qualified*. Asking for a discount hands the chat to a person,
-  and the *Ignore previous instructions…* example is blocked.
+  and the *Ignore previous instructions…* example is blocked. Ask about something in your knowledge
+  base: the reply states it and shows the document under the message.
 - **Settings → AI assistant:** the name customers see, whether it speaks as a woman or a man (Hindi
   verbs change: "karti hoon" / "karta hoon"), tone and emojis. The next reply uses it.
 - **Agent traces:** every AI run with its steps, the model used, tokens and cost; *Trace* under an AI
@@ -263,8 +277,8 @@ hold secrets and are ignored by git.
 | `DATABASE_URL`, `REDIS_URL` | database and queue | already set for local Docker |
 | `CORS_ORIGINS` | which websites may call the API | already set for `localhost:3000` |
 | `JWT_SECRET` | login tokens | Phase 3; use a long random value in production |
-| `LLM_*` | AI replies (see *Set up the AI* below) | now; without a key the AI uses simple rules |
-| `EMBEDDING_MODEL` | document search | checkpoint 6 |
+| `LLM_*` | AI replies (see *Set up the AI* below) | now; without a model the AI doesn't reply and chats go to a person |
+| `EMBEDDING_*` | searching the knowledge base by meaning (see *Knowledge base search* below) | now; without a model it searches by keywords only |
 | `WHATSAPP_*` | receiving and sending WhatsApp messages | Phase 1 (from your Meta developer app) |
 | `LANGFUSE_*` | agent traces | Phase 4 |
 
@@ -290,7 +304,7 @@ The agents can use any of these providers. You choose in `api/.env`; no code cha
 | `google_genai` | Gemini, e.g. `gemini-3.5-flash-lite` (free tier) | [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys) | none (installed) |
 | `openai` | OpenAI, or any OpenAI-compatible API with `LLM_BASE_URL` (Groq, OpenRouter, a local Ollama) | from that provider | `uv add langchain-openai` |
 | `anthropic` | Claude | console.anthropic.com | `uv add langchain-anthropic` |
-| `none` | no LLM: simple rule-based replies | none | none |
+| `none` | no LLM: the AI doesn't reply and chats go to a person | none | none |
 
 For the free Gemini tier, put these in `api/.env` and restart the API:
 
@@ -322,6 +336,25 @@ To check which models your key can use (the key is not printed):
 cd d:ishiStafflyapi
 uv run python -c "from app.core.config import get_settings; from google import genai; print([m.name for m in genai.Client(api_key=get_settings().llm_api_key).models.list()])"
 ```
+
+### Knowledge base search
+
+Documents are split into passages, and each passage is turned into numbers (an *embedding*) that
+capture its meaning. A customer's question is matched to passages two ways: by meaning, which finds
+"Possession kab milega?" in an English brochure, and by words, which finds exact names like "Tower B"
+or a RERA number. The AI reads the best four and cites the ones it used.
+
+```
+EMBEDDING_MODEL=gemini-embedding-001
+```
+
+The embedding model uses the LLM's provider and key unless you set `EMBEDDING_PROVIDER`,
+`EMBEDDING_API_KEY` or `EMBEDDING_BASE_URL` (`google_genai` or `openai`; Claude has no embedding
+model). With no `EMBEDDING_MODEL`, the knowledge base still works, but finds passages by words only.
+
+**Changing the embedding model means uploading the documents again:** passages embedded by different
+models can't be compared, so until then old passages are found by words only. Each model is asked for
+768 numbers per passage, the size the database stores.
 
 **In production** there are no `.env` files. Set the same variables in your hosting platform or a
 secrets manager (for example AWS Secrets Manager or GCP Secret Manager). Real environment variables
@@ -367,6 +400,10 @@ every `pytest` run, so they never touch your development data. Postgres must be 
 | The AI doesn't reply and the chat shows *Needs a person* | Open its trace. *No AI model is set up*: check `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY` in `api/.env`, then restart the API. `503` / `429`: the model was busy (see below). |
 | Trace says `404 NOT_FOUND` / *no longer available* | That model was retired for your key: pick another from the model list (see *Set up the AI*). |
 | Trace says `503 UNAVAILABLE` or `429 RESOURCE_EXHAUSTED` | The model is busy (common on free tiers) or the free limit is used up. Set `LLM_FALLBACK_MODEL` (e.g. `gemini-3.1-flash-lite`) so a second model answers, wait, or use another model. |
+| Upload says *No text was found in the file* | It is probably a scanned PDF (pictures of pages). Only PDFs with selectable text work for now: export the brochure again as a text PDF, or type the key details in *Or type it in*. |
+| A document shows *Failed: The embedding model failed* | The embedding model was busy or the key is wrong. Remove the document and upload it again. |
+| The AI says a team member will confirm, but it's in a document | On the Knowledge base page, *Try a question* with the customer's words. If the passage isn't found, add the answer as typed text in plain words (e.g. an FAQ). |
+| Upload fails with *Body exceeded 1 MB limit* | Restart the dashboard (`npm run dev`): the 10 MB upload limit is in `web/next.config.ts`, read at start. |
 | API error `column ... does not exist` or `relation ... does not exist` | The database is behind the code: `uv run alembic upgrade head` in `api/`. |
 | `npm test` fails every file with *Vitest failed to find the current suite* | Run it from PowerShell or the VS Code terminal, not Git Bash: Git Bash's lower-case `d:` path loads Vitest twice. |
 | Changes to `api/.env` or `web/.env.local` have no effect | Restart that app (Ctrl + C, then start it again). Check you edited the real file, not the `.env.example`. |

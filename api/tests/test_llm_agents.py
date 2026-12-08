@@ -31,8 +31,9 @@ async def test_fast_model_routes_and_main_model_replies():
 
     assert run.reply == "Saturday kis time aana chahenge?"
     assert (run.state["intent"], run.replied_by) == ("book_visit", "scheduler")
-    assert [s["name"] for s in run.steps] == ["guardrails", "router", "scheduler"]
-    router_step, reply_step = run.steps[1], run.steps[2]
+    assert [s["name"] for s in run.steps] == ["guardrails", "router", "knowledge", "scheduler"]
+    router_step, search_step, reply_step = run.steps[1:]
+    assert search_step["kind"] == "retrieval" and search_step["costInr"] is None
     assert router_step["kind"] == "llm" and "fast-model · 100 in / 20 out tokens" in router_step["detail"]
     assert reply_step["kind"] == "llm" and reply_step["costInr"] == 0.02
     assert run.steps[0]["costInr"] is None  # no LLM in the guardrail
@@ -114,7 +115,7 @@ async def test_reply_failure_fails_the_run_with_its_steps():
     models = fake_models(fast=FakeLLM(RouteDecision(intent="question")), main=FakeLLM(RuntimeError("quota")))
     with pytest.raises(GraphFailed, match="RuntimeError: quota") as failure:
         await run_graph(state("Price?"), models)
-    assert [s["name"] for s in failure.value.run.steps] == ["guardrails", "router"]
+    assert [s["name"] for s in failure.value.run.steps] == ["guardrails", "router", "knowledge"]
 
 
 async def test_a_blocked_message_gets_a_written_reply_without_the_model_seeing_it():

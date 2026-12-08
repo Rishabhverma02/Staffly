@@ -197,7 +197,7 @@ export function MessageItem({
         {m.text}
       </div>
       {m.citations && m.citations.length > 0 && (
-        <div className="mt-1.5 flex max-w-[85%] flex-wrap justify-end gap-1.5">
+        <div aria-label="Sources" className={cn("mt-1.5 flex max-w-[85%] flex-wrap gap-1.5", onRight ? "justify-end" : "justify-start")}>
           {m.citations.map((cit, i) => (
             <span
               key={`${cit.docName}-${i}`}

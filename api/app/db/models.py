@@ -10,11 +10,26 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, Float, ForeignKey, MetaData, String, Text, UniqueConstraint, false, func
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+    func,
+)
+from sqlalchemy import text as sql
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-EMBEDDING_DIM = 1024  # set to match the embedding model once chosen (CP6)
+# Numbers per embedding. Every embedding model is asked for this many (gemini-embedding-001 and OpenAI's
+# text-embedding-3 models support it). Changing it needs a migration and re-uploading the documents.
+EMBEDDING_DIM = 768
 
 # Fixed constraint names, so migrations are stable and readable.
 NAMING_CONVENTION = {
@@ -148,18 +163,38 @@ class Approval(TimestampMixin, Base):
 
 
 class Document(TimestampMixin, Base):
+    """A file or pasted text in a business's knowledge base."""
+
     __tablename__ = "documents"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(300))
-    kind: Mapped[str] = mapped_column(String(20))
-    status: Mapped[str] = mapped_column(String(20), default="processing")
+    kind: Mapped[str] = mapped_column(String(20))  # pdf | docx | text
+    status: Mapped[str] = mapped_column(String(20), default="processing")  # processing | indexed | failed
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    error: Mapped[str | None] = mapped_column(String(500))  # why it failed, for the person who uploaded it
+    # The model that embedded its passages; None = searchable by keywords only. Only passages embedded by
+    # the current model are compared by meaning: vectors from different models don't compare.
+    embedding_model: Mapped[str | None] = mapped_column(String(100))
 
 
 class Chunk(Base):
+    """One passage of a document: what the agents search, read and cite."""
+
     __tablename__ = "chunks"
+    __table_args__ = (
+        Index(
+            "ix_chunks_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        Index("ix_chunks_text_fts", sql("to_tsvector('simple', text)"), postgresql_using="gin"),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # order in the document
     text: Mapped[str] = mapped_column(Text)
-    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))

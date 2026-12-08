@@ -42,7 +42,15 @@ class Settings(BaseSettings):
     # Price per million tokens in rupees, for the cost shown in traces. 0 on a free tier.
     llm_input_inr_per_million: float = 0.0
     llm_output_inr_per_million: float = 0.0
-    embedding_model: str = ""
+
+    # Embeddings, for searching the knowledge base. Provider and key default to the LLM's.
+    #   google_genai: e.g. gemini-embedding-001 (free tier)   openai: e.g. text-embedding-3-small
+    # Every model is asked for EMBEDDING_DIM numbers per text (app/db/models.py, fixed by the database).
+    # Changing the model means re-uploading the documents: vectors of different models don't compare.
+    embedding_provider: str = ""  # empty = same as llm_provider
+    embedding_model: str = ""  # empty = no embeddings: the knowledge base searches by keywords only
+    embedding_api_key: str = ""  # empty = llm_api_key
+    embedding_base_url: str = ""  # empty = llm_base_url (OpenAI-compatible only)
 
     # WhatsApp Cloud API
     whatsapp_verify_token: str = _PLACEHOLDER

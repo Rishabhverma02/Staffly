@@ -13,6 +13,15 @@ from app.schemas.conversations import (
     MessageOut,
     MessageRole,
 )
+from app.schemas.knowledge import (
+    DocumentKind,
+    DocumentOut,
+    DocumentStatus,
+    KnowledgeQuery,
+    KnowledgeSearchOut,
+    PassageOut,
+    TextDocumentCreate,
+)
 from app.schemas.leads import LeadCreate, LeadOut, LeadScore, LeadStage, LeadUpdate, normalize_phone
 from app.schemas.stats import DailyCount, FunnelStep, OverviewStats
 from app.schemas.tenant import Persona, PersonaUpdate, TenantOut
@@ -31,7 +40,12 @@ __all__ = [
     "ConversationStatus",
     "ConversationUpdate",
     "DailyCount",
+    "DocumentKind",
+    "DocumentOut",
+    "DocumentStatus",
     "FunnelStep",
+    "KnowledgeQuery",
+    "KnowledgeSearchOut",
     "Language",
     "LeadCreate",
     "LeadOut",
@@ -44,11 +58,13 @@ __all__ = [
     "MessageRole",
     "OverviewStats",
     "Page",
+    "PassageOut",
     "Persona",
     "PersonaUpdate",
     "RunStatus",
     "TenantOut",
     "TestChatReply",
+    "TextDocumentCreate",
     "TraceStep",
     "normalize_phone",
 ]

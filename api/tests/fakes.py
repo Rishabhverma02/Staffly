@@ -60,3 +60,42 @@ class RulesLLM:
 def rules_models() -> Models:
     llm = RulesLLM()
     return Models(fast=llm, main=llm)
+
+
+class FakeEmbedder:
+    """Bag-of-words vectors: texts sharing words are similar. Deterministic, no network.
+
+    `fail` makes every call raise, like a model that is down.
+    """
+
+    def __init__(self, model: str = "fake-embedding", *, fail: Exception | None = None):
+        self.model = model
+        self.fail = fail
+        self.documents: list[str] = []
+        self.queries: list[str] = []
+
+    @staticmethod
+    def vector(text: str) -> list[float]:
+        import hashlib
+        import math
+        import re
+
+        from app.db.models import EMBEDDING_DIM
+
+        values = [0.0] * EMBEDDING_DIM
+        for word in re.findall(r"[a-z0-9]+", text.lower()):
+            values[int(hashlib.md5(word.encode()).hexdigest(), 16) % EMBEDDING_DIM] += 1.0
+        norm = math.sqrt(sum(v * v for v in values)) or 1.0
+        return [v / norm for v in values]
+
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if self.fail:
+            raise self.fail
+        self.documents.extend(texts)
+        return [self.vector(t) for t in texts]
+
+    async def embed_query(self, text: str) -> list[float]:
+        if self.fail:
+            raise self.fail
+        self.queries.append(text)
+        return self.vector(text)

@@ -28,9 +28,9 @@ Anything risky goes to a person for approval first.
                  ┌─────────────────────────────────────────────────────┐
                  │  Celery worker: LangGraph agent run                 │
                  │                                                     │
-                 │  guardrails ─▶ router ─┬─▶ sales      ─┐            │
-                 │   (injection,          ├─▶ support    ─┼─▶ reply    │
-                 │    PII mask)           └─▶ scheduler  ─┘            │
+                 │  guardrails ─▶ router ─▶ knowledge ─┬─▶ sales     ─┐│
+                 │   (injection,           (search the   ├─▶ support   ─┼▶ reply
+                 │    PII mask)             documents)   └─▶ scheduler ─┘│
                  │                                                     │
                  │  tools: calendar · CRM · WhatsApp/Gmail send ·      │
                  │         knowledge search · approvals.create         │
@@ -53,7 +53,8 @@ Anything risky goes to a person for approval first.
 | `web/src/lib/api.ts`, `actions.ts` | Server-only API client and the Server Actions the browser calls. The business ID never reaches the browser. |
 | `web/src/lib/template.ts` | The active industry template on the frontend. |
 | `api/app/api/routes/` | HTTP endpoints: webhooks, leads, approvals, health. |
-| `api/app/agents/` | LangGraph state, nodes and graph wiring. |
+| `api/app/agents/` | LangGraph state, nodes and graph wiring; prompts; the LLM provider layer (`llm.py`). |
+| `api/app/knowledge/` | Knowledge base parts: reading files (`extract.py`), splitting into passages (`chunking.py`), the embedding provider (`embeddings.py`) and merging search rankings (`search.py`). Storing and searching is `app/services/knowledge.py`. |
 | `api/app/guardrails/` | Prompt-injection check, PII masking, approval policy. |
 | `api/app/templates/` | Industry templates (YAML): qualification fields, stages, scoring, approval policy, follow-ups. |
 | `api/app/db/` | SQLAlchemy models and session. |
@@ -70,19 +71,21 @@ Anything risky goes to a person for approval first.
 3. **Guardrails.** Prompt-injection check, then PII masking before any text reaches an LLM.
 4. **Route.** The router classifies intent with a structured output: new enquiry, question,
    booking or negotiation.
-5. **Act.** The chosen agent:
+5. **Search.** The knowledge base is searched for the customer's message (with the previous one when
+   it's a short follow-up like "Uska price?"). The best passages go to whichever agent replies.
+6. **Act.** The chosen agent:
    - **Sales** asks the next missing qualification question, scores the lead and moves its stage.
-   - **Support** searches the knowledge base (pgvector + rerank) and answers with citations.
+   - **Support** answers questions from the knowledge base and cites the documents it used.
    - **Scheduler** checks the calendar, offers slots and books.
-6. **Approve if risky.** If an action breaks the template's approval policy (for example a discount above 2%),
+7. **Approve if risky.** If an action breaks the template's approval policy (for example a discount above 2%),
    the agent creates an approval and the run **pauses** at a LangGraph interrupt. The checkpoint
    is stored in Postgres. When a person approves in the dashboard, the run resumes and carries out the exact
    stored action. If they reject it, the agent sends a safe reply instead.
-7. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
+8. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
    and record the run's trace (each step with its time and cost) in the `agent_runs` table, shown on the
    dashboard's *Agent traces* page. Langfuse comes later for deeper LLM analysis.
 
-Steps 2 to 7 are one function, `app/services/pipeline.py`, used by every channel. If the AI is paused on a
+Steps 2 to 8 are one function, `app/services/pipeline.py`, used by every channel. If the AI is paused on a
 conversation (a person took over, or it's closed) the run is recorded as *skipped* and nothing is sent. If a
 message is blocked or a run fails, the conversation goes to a person; the customer's message is never lost.
 
@@ -119,9 +122,19 @@ message is blocked or a run fails, the conversation goes to a person; the custom
 - **Every customer message is written by the LLM.** No pre-written replies, ever. When no reply can be
   written, nothing is sent and a person takes over with a note saying why. A blocked message gets a
   model-written "a colleague will message you" reply, generated without showing the model that message.
-- **No invented facts.** Until the knowledge base (checkpoint 6) and calendar (checkpoint 7) exist, the
-  prompts forbid stating availability, prices or dates and confirming visits or discounts: the AI says
-  the team will confirm. A discount request hands the chat to a person.
+- **No invented facts.** Facts about the business (projects, prices, availability, dates) come only from
+  the knowledge base passages the agent is given; anything else, the AI says the team will confirm, and
+  it never concludes something doesn't exist because no document mentions it. The reply names the
+  passages it used (`sources`), saved as the message's citations and shown under it. Until the calendar
+  (checkpoint 7), visits and discounts are never confirmed. A discount request hands the chat to a person.
+- **Hybrid search, no extra services.** Passages are found by meaning (pgvector, cosine, HNSW index) and
+  by words (Postgres full-text, GIN index), merged by reciprocal rank fusion. Meaning matches Hinglish
+  questions to English brochures; words catch exact names and numbers. With no embedding model, or when
+  it fails, words alone still answer. Embeddings are a setting like the LLM (`EMBEDDING_MODEL`, default
+  `gemini-embedding-001`, 768 numbers per passage). Each document records which model embedded it, and
+  only passages from the current model are compared by meaning. Uploads are processed in the request:
+  documents are small and the person uploading waits for the result. A reranking model can be added
+  later if search quality needs it.
 - **Measured, not guessed.** Every prompt change runs a fixed eval set in CI. The dashboard tracks
   pass rate, cost per conversation and latency. Those numbers become the resume bullets.
 
@@ -143,6 +156,7 @@ Prefect (Celery beat handles follow-ups), Ollama fallback, Razorpay billing (Pha
 
 ## Open decisions
 
-- Paid LLM models for production (development uses the free Gemini tier), and the embedding model (sets `EMBEDDING_DIM`)
+- Paid LLM models for production (development uses the free Gemini tier)
+- Scanned PDFs (OCR), spreadsheets and website links in the knowledge base
 - Hosting (AWS / GCP / a simpler PaaS for the first version)
 - The launch industry (real estate is leading; coaching admissions is the alternative)

@@ -26,6 +26,7 @@ from app.agents.prompts import (
 from app.agents.state import ConversationState
 from app.core.templates import IndustryTemplate, get_template
 from app.guardrails.injection import looks_like_injection
+from app.knowledge.search import KnowledgeSearch, search_query
 from app.schemas.tenant import Persona
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,10 @@ EMPTY_REPLY = "The AI wrote an empty reply"
 
 def _models(config: RunnableConfig | None) -> Models | None:
     return ((config or {}).get("configurable") or {}).get("models")
+
+
+def _knowledge_search(config: RunnableConfig | None) -> KnowledgeSearch | None:
+    return ((config or {}).get("configurable") or {}).get("knowledge")
 
 
 def _last_text(state: ConversationState) -> str:
@@ -84,6 +89,29 @@ async def router(state: ConversationState, config: RunnableConfig) -> Conversati
     return {"intent": decision.intent, "usage": _usage(usage)}
 
 
+async def knowledge(state: ConversationState, config: RunnableConfig) -> ConversationState:
+    """Find the passages of the business's documents that answer the customer's message."""
+    search = _knowledge_search(config)
+    if search is None:
+        return {"knowledge": [], "knowledge_detail": "No knowledge base for this chat"}
+    customer = [m["content"] for m in _history(state) if m["role"] == "user"]
+    try:
+        result = await search(search_query(customer))
+    except Exception as error:  # the reply can still be written; it just won't state business facts
+        log.warning("Knowledge search failed", exc_info=True)
+        return {"knowledge": [], "knowledge_detail": f"Search failed ({type(error).__name__})"}
+    passages = [
+        {
+            "n": n,
+            "documentId": str(p.document_id),
+            "documentName": p.document_name,
+            "text": p.text,
+        }
+        for n, p in enumerate(result.passages, start=1)
+    ]
+    return {"knowledge": passages, "knowledge_detail": result.detail}
+
+
 def _rule_intent(text: str) -> str:
     text = text.lower()
     if any(w in text for w in ("visit", "dekh", "slot", "book")):
@@ -113,6 +141,7 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
             history=_history(state),
             persona=Persona.model_validate(state.get("persona") or {}),
             customer_name=state.get("customer_name"),
+            knowledge=state.get("knowledge") or [],
         ),
     )
     reply = strip_leaked_fields(answer.reply, template)[:MAX_REPLY_CHARS]
@@ -129,8 +158,11 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
         and a.value.strip() != known.get(a.key)
         and grounded(a.value, said)
     }
+    numbers = {p["n"] for p in state.get("knowledge") or []}
+    sources = sorted({n for n in answer.sources if n in numbers}) if reply else []
     return {
         "reply": reply,
+        "sources": sources,
         "answers": answers,
         "score": answer.score,
         "handoff_reason": handoff,

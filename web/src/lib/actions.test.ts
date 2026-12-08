@@ -11,6 +11,10 @@ const api = vi.hoisted(() => ({
   sendTestMessage: vi.fn(),
   deleteTestChat: vi.fn(),
   updatePersona: vi.fn(),
+  uploadDocument: vi.fn(),
+  addTextDocument: vi.fn(),
+  deleteDocument: vi.fn(),
+  searchKnowledge: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 // Next's redirect() navigates by throwing; the fake throws too, so code after it can't run.
@@ -24,6 +28,10 @@ vi.mock("next/cache", () => ({ refresh }));
 vi.mock("next/navigation", () => ({ redirect }));
 
 const {
+  addTextDocumentAction,
+  deleteDocumentAction,
+  searchKnowledgeAction,
+  uploadDocumentAction,
   createLeadAction,
   deleteTestChatAction,
   sendReplyAction,
@@ -233,5 +241,57 @@ describe("updatePersonaAction", () => {
       ),
     ).toMatchObject({ ok: false });
     expect(api.updatePersona).not.toHaveBeenCalled();
+  });
+});
+
+describe("knowledge base", () => {
+  it("uploads a chosen file and refreshes the page", async () => {
+    api.uploadDocument.mockResolvedValue({});
+    const data = new FormData();
+    const file = new File(["FAQ text"], "faq.txt", { type: "text/plain" });
+    data.set("file", file);
+    expect(await uploadDocumentAction(null, data)).toEqual({ ok: true });
+    expect(api.uploadDocument).toHaveBeenCalledWith(expect.objectContaining({ name: "faq.txt" }));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("refuses no file or a file over 10 MB without calling the API", async () => {
+    expect(await uploadDocumentAction(null, new FormData())).toEqual({ ok: false, error: "Choose a file first." });
+    const big = new FormData();
+    big.set("file", new File([new Uint8Array(10 * 1024 * 1024 + 1)], "huge.pdf"));
+    expect(await uploadDocumentAction(null, big)).toEqual({ ok: false, error: "The file is larger than 10 MB." });
+    expect(api.uploadDocument).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's reason when a file can't be used", async () => {
+    api.uploadDocument.mockRejectedValue(new ApiError(422, ".xlsx isn't supported yet."));
+    const data = new FormData();
+    data.set("file", new File(["x"], "prices.xlsx"));
+    expect(await uploadDocumentAction(null, data)).toEqual({ ok: false, error: ".xlsx isn't supported yet." });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("adds text only with a title and some text", async () => {
+    api.addTextDocument.mockResolvedValue({});
+    expect(await addTextDocumentAction(null, form({ name: " FAQ ", text: " Q: Loan? " }))).toEqual({ ok: true });
+    expect(api.addTextDocument).toHaveBeenCalledWith({ name: "FAQ", text: "Q: Loan?" });
+    expect(await addTextDocumentAction(null, form({ name: "", text: "x" }))).toMatchObject({ ok: false });
+    expect(await addTextDocumentAction(null, form({ name: "FAQ", text: " " }))).toMatchObject({ ok: false });
+    expect(api.addTextDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes a document", async () => {
+    api.deleteDocument.mockResolvedValue(undefined);
+    expect(await deleteDocumentAction("d1")).toEqual({ ok: true });
+    expect(api.deleteDocument).toHaveBeenCalledWith("d1");
+  });
+
+  it("searches without refreshing the page", async () => {
+    const result = { passages: [], detail: "Nothing relevant in 1 document · keywords" };
+    api.searchKnowledge.mockResolvedValue(result);
+    expect(await searchKnowledgeAction(null, form({ query: " parking? " }))).toEqual({ ok: true, result });
+    expect(api.searchKnowledge).toHaveBeenCalledWith("parking?");
+    expect(refresh).not.toHaveBeenCalled();
+    expect(await searchKnowledgeAction(null, form({ query: "" }))).toEqual({ ok: false, error: "Type a question first." });
   });
 });

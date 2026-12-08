@@ -20,7 +20,11 @@ class ConversationState(TypedDict, total=False):
     blocked: bool  # set by guardrails; the graph replies safely and stops
     qualification: dict[str, str]  # answers so far, keys from the industry template
     pending_approval_id: str | None
+    # Passages from the business's documents for this message: [{n, documentId, documentName, text}].
+    knowledge: list[dict[str, Any]]
+    knowledge_detail: str  # how the search went, for the trace
     reply: str
+    sources: list[int]  # the knowledge passages (their n) the reply used: its citations
     # What the replying agent learned. The pipeline saves these to the lead.
     answers: dict[str, str]
     score: str | None

@@ -147,7 +147,7 @@ export function LastRun({ run }: { run: AgentRun | null }) {
   if (!run) {
     return (
       <p className="text-sm text-muted">
-        After you send a message, the steps the AI took show here: safety check, routing and the agent that replied.
+        After you send a message, the steps the AI took show here: safety check, routing, the knowledge base search and the agent that replied.
       </p>
     );
   }

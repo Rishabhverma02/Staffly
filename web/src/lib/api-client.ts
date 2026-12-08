@@ -7,6 +7,8 @@ import type {
   Conversation,
   ConversationDetail,
   ConversationStatus,
+  KnowledgeDocument,
+  KnowledgeSearchResult,
   Language,
   Lead,
   LeadCreate,
@@ -75,14 +77,15 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
 
   async function request<T>(method: string, path: string, options: { body?: unknown; query?: Query } = {}) {
     const headers: Record<string, string> = { [TENANT_HEADER]: tenantId, Accept: "application/json" };
-    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    const isForm = options.body instanceof FormData; // file uploads: fetch sets the multipart header
+    if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
     let response: Response;
     try {
       response = await fetchImpl(`${root}${path}${toQuery(options.query)}`, {
         method,
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
         cache: "no-store", // dashboard data must always be current
       });
     } catch {
@@ -121,6 +124,18 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
     listTraces: (query: { conversationId?: string; limit?: number; offset?: number } = {}) =>
       request<Page<AgentRun>>("GET", "/v1/traces", { query }),
     getTrace: (id: string) => request<AgentRun>("GET", `/v1/traces/${encodeURIComponent(id)}`),
+
+    listDocuments: () => request<KnowledgeDocument[]>("GET", "/v1/knowledge/documents"),
+    uploadDocument: (file: File) => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      return request<KnowledgeDocument>("POST", "/v1/knowledge/documents", { body: form });
+    },
+    addTextDocument: (body: { name: string; text: string }) =>
+      request<KnowledgeDocument>("POST", "/v1/knowledge/documents/text", { body }),
+    deleteDocument: (id: string) => request<void>("DELETE", `/v1/knowledge/documents/${encodeURIComponent(id)}`),
+    searchKnowledge: (query: string) =>
+      request<KnowledgeSearchResult>("POST", "/v1/knowledge/search", { body: { query } }),
 
     listTestChats: () => request<Page<Conversation>>("GET", "/v1/test-chat"),
     startTestChat: () => request<ConversationDetail>("POST", "/v1/test-chat"),

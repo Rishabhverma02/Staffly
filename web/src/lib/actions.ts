@@ -7,7 +7,15 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "./api";
 import { ApiError } from "./api-client";
-import type { ConversationStatus, LeadScore, LeadStage, PersonaGender, PersonaTone } from "./types";
+import { MAX_UPLOAD_BYTES } from "./knowledge";
+import type {
+  ConversationStatus,
+  KnowledgeSearchResult,
+  LeadScore,
+  LeadStage,
+  PersonaGender,
+  PersonaTone,
+} from "./types";
 
 export type ActionResult = { ok: true; error?: undefined } | { ok: false; error: string };
 
@@ -87,6 +95,41 @@ export async function updatePersonaAction(_previous: ActionResult | null, form: 
   const tone = oneOf(form.get("tone"), TONES);
   if (!gender || !tone) return { ok: false, error: "Choose a gender and a tone." };
   return run(() => api.updatePersona({ name, gender, tone, emojis: form.get("emojis") === "on" }));
+}
+
+// ---- Knowledge base ------------------------------------------------------------------------------
+
+export async function uploadDocumentAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a file first." };
+  if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: "The file is larger than 10 MB." };
+  return run(() => api.uploadDocument(file));
+}
+
+export async function addTextDocumentAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const name = text(form, "name");
+  const body = text(form, "text");
+  if (!name) return { ok: false, error: "Give the text a title, such as “FAQ”." };
+  if (!body) return { ok: false, error: "Write or paste some text first." };
+  return run(() => api.addTextDocument({ name, text: body }));
+}
+
+export async function deleteDocumentAction(documentId: string): Promise<ActionResult> {
+  return run(() => api.deleteDocument(documentId));
+}
+
+export type SearchResult = { ok: true; result: KnowledgeSearchResult } | { ok: false; error: string };
+
+/** What the AI would read for a question. Changes nothing, so the page isn't refreshed. */
+export async function searchKnowledgeAction(_previous: SearchResult | null, form: FormData): Promise<SearchResult> {
+  const query = text(form, "query");
+  if (!query) return { ok: false, error: "Type a question first." };
+  try {
+    return { ok: true, result: await api.searchKnowledge(query) };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    throw error;
+  }
 }
 
 // ---- Test chat -----------------------------------------------------------------------------------

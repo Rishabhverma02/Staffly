@@ -51,6 +51,13 @@ export function formatDuration(seconds: number | null | undefined): string {
 }
 
 /** "+919876543210" → "+91 98765 43210". Other countries are shown as stored. */
+/** 2048 → "2 KB", 3_500_000 → "3.3 MB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function formatPhone(phone: string | null | undefined): string {
   if (!phone) return "";
   const india = /^\+91(\d{5})(\d{5})$/.exec(phone);

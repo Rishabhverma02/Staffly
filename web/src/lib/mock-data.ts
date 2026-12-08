@@ -1,7 +1,7 @@
 // Sample data for the screens whose API isn't built yet. All names and numbers are fictional.
 // Leads, conversations and overview numbers come from the API; each export here is replaced by its
 // checkpoint: approvals (CP8), knowledge base (CP6), evals (CP10), workspace (Phase 3).
-import type { Approval, EvalRun, KnowledgeDoc } from "./types";
+import type { Approval, EvalRun } from "./types";
 
 export const workspace = {
   name: "Sharma Realty",
@@ -59,14 +59,6 @@ export const approvals: Approval[] = [
     time: "Yesterday",
     status: "approved",
   },
-];
-
-export const knowledgeDocs: KnowledgeDoc[] = [
-  { id: "D-1", name: "Skyline Residency price sheet.pdf", kind: "pdf", sizeKb: 412, chunks: 38, status: "indexed", updated: "2d ago" },
-  { id: "D-2", name: "Kharadi Heights brochure.pdf", kind: "pdf", sizeKb: 2860, chunks: 112, status: "indexed", updated: "5d ago" },
-  { id: "D-3", name: "RERA & possession FAQ", kind: "faq", sizeKb: 24, chunks: 21, status: "indexed", updated: "1w ago" },
-  { id: "D-4", name: "Inventory – Nov 2026.xlsx", kind: "sheet", sizeKb: 96, chunks: 64, status: "processing", updated: "Just now" },
-  { id: "D-5", name: "sharmarealty.example/projects", kind: "url", sizeKb: 0, chunks: 0, status: "failed", updated: "1h ago" },
 ];
 
 export const evalRuns: EvalRun[] = [

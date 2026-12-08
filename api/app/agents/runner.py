@@ -12,9 +12,10 @@ from typing import Any
 from app.agents.graph import build_graph
 from app.agents.llm import Models, get_models
 from app.agents.state import ConversationState
+from app.knowledge.search import KnowledgeSearch
 
 # What each node is, for the Traces page.
-_NODE_KIND = {"guardrails": "guardrail", "router": "agent"}
+_NODE_KIND = {"guardrails": "guardrail", "router": "agent", "knowledge": "retrieval"}
 REPLY_NODES = {"sales", "support", "scheduler", "safe_reply"}
 
 
@@ -46,12 +47,16 @@ def describe(node: str, update: dict[str, Any]) -> tuple[str, str]:
         if update.get("blocked"):
             return "Looks like a prompt-injection attempt: blocked, handed to a person", "blocked"
         return "Input clean", "ok"
+    if node == "knowledge":
+        return update.get("knowledge_detail") or "Searched the knowledge base", "ok"
     usage = update.get("usage") or {}
     via = f" · {usage['detail']}" if usage.get("detail") else ""
     if node == "router":
         return f"intent={update.get('intent', 'other')}{via}", "ok"
     reply = update.get("reply") or ""
     parts = [f"Reply drafted ({len(reply)} characters)" if reply else "No reply written"]
+    if update.get("sources"):
+        parts.append("cited " + ", ".join(f"[{n}]" for n in update["sources"]))
     if update.get("answers"):
         parts.append("learned " + ", ".join(sorted(update["answers"])))
     if update.get("handoff_reason"):
@@ -70,13 +75,20 @@ class GraphFailed(Exception):
 _DEFAULT = object()
 
 
-async def run_graph(state: ConversationState, models: Models | None | object = _DEFAULT) -> GraphRun:
-    """Run the graph. `models` defaults to the configured LLM (None: rule-based agents)."""
+async def run_graph(
+    state: ConversationState,
+    models: Models | None | object = _DEFAULT,
+    knowledge: KnowledgeSearch | None = None,
+) -> GraphRun:
+    """Run the graph. `models` defaults to the configured LLM (None: no LLM, no reply).
+
+    `knowledge` searches the business's documents; without it the agents have no business facts.
+    """
     if models is _DEFAULT:
         models = get_models()
     run = GraphRun(state=dict(state))
     started = last = time.perf_counter()
-    config = {"configurable": {"models": models}}
+    config = {"configurable": {"models": models, "knowledge": knowledge}}
     try:
         async for chunk in _graph().astream(state, config, stream_mode="updates"):
             for node, update in chunk.items():

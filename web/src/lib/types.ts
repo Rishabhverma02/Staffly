@@ -54,9 +54,11 @@ export interface Page<T> {
 export type ConversationStatus = "ai_handling" | "needs_human" | "human_handling" | "closed";
 export type MessageRole = "customer" | "agent" | "human" | "system";
 
+/** A knowledge base passage an AI reply relied on. */
 export interface Citation {
   docName: string;
   snippet: string;
+  documentId?: string;
 }
 
 export interface Message {
@@ -183,14 +185,31 @@ export interface Approval {
   status: ApprovalStatus;
 }
 
-export interface KnowledgeDoc {
+export type DocumentKind = "pdf" | "docx" | "text";
+export type DocumentStatus = "processing" | "indexed" | "failed";
+
+/** A file or pasted text in the knowledge base, split into passages the AI searches. */
+export interface KnowledgeDocument {
   id: string;
   name: string;
-  kind: "pdf" | "sheet" | "faq" | "url";
-  sizeKb: number;
-  chunks: number;
-  status: "indexed" | "processing" | "failed";
-  updated: string;
+  kind: DocumentKind;
+  status: DocumentStatus;
+  sizeBytes: number;
+  chunkCount: number;
+  error: string | null; // why it failed
+  createdAt: string;
+}
+
+export interface KnowledgePassage {
+  documentId: string;
+  documentName: string;
+  text: string;
+  score: number;
+}
+
+export interface KnowledgeSearchResult {
+  passages: KnowledgePassage[];
+  detail: string; // how the search went
 }
 
 export interface EvalRun {

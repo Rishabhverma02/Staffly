@@ -2,7 +2,7 @@
 
     customer message ─▶ store (dedupe by channel id) ─▶ AI allowed here? ──no──▶ trace "skipped"
                                                            │ yes
-                                         run agents (guardrails ▶ router ▶ agent)
+                              run agents (guardrails ▶ router ▶ knowledge search ▶ agent)
                                                            │
                          reply stored + trace ◀── ok ──────┼── blocked / error ──▶ chat goes to a person
 
@@ -22,7 +22,9 @@ from app.core.templates import get_template
 from app.core.tenancy import TenantScope
 from app.db.models import AgentRun, Conversation, Lead, Message, Tenant
 from app.guardrails.pii import mask_pii
+from app.knowledge.search import SNIPPET_CHARS
 from app.services.conversations import add_message
+from app.services.knowledge import scoped_search
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +98,8 @@ async def run_agents(
                 "language": detect_language(inbound.text),  # reply in the language of this message
                 "messages": await _history(scope, convo),
                 "qualification": dict(lead.qualification) if lead else {},
-            }
+            },
+            knowledge=scoped_search(scope),
         )
     except GraphFailed as failure:
         log.exception("Agent run failed for conversation %s", convo.id)
@@ -113,7 +116,13 @@ async def run_agents(
     if result.reply:
         agent = result.replied_by if result.replied_by in ("sales", "support", "scheduler") else None
         reply = await add_message(
-            scope, convo, role="agent", agent=agent, text=result.reply, trace_id=str(run.id)
+            scope,
+            convo,
+            role="agent",
+            agent=agent,
+            text=result.reply,
+            citations=_citations(result.state) or None,
+            trace_id=str(run.id),
         )
         run.reply_message_id = reply.id
     if lead is not None and tenant is not None:
@@ -132,6 +141,20 @@ async def run_agents(
         await add_message(scope, convo, role="system", text=HANDOFF_NOTE.format(reason=reason))
     await scope.session.flush()
     return run, reply
+
+
+def _citations(state: dict) -> list[dict]:
+    """The documents the reply relied on, shown under it in the inbox."""
+    passages = {p["n"]: p for p in state.get("knowledge") or []}
+    citations = []
+    for n in state.get("sources") or []:
+        if passage := passages.get(n):
+            text = " ".join(passage["text"].split())
+            snippet = text if len(text) <= SNIPPET_CHARS else text[: SNIPPET_CHARS - 1].rstrip() + "…"
+            citations.append(
+                {"docName": passage["documentName"], "documentId": passage["documentId"], "snippet": snippet}
+            )
+    return citations
 
 
 def _first_name(lead: Lead | None) -> str | None:

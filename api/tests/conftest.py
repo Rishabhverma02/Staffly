@@ -12,6 +12,7 @@ from uuid import uuid4
 # Tests never call a real LLM, even when api/.env has a key: environment variables beat the file.
 # Tests that need a model pass a fake one (tests/fakes.py).
 os.environ["LLM_PROVIDER"] = "none"
+os.environ["EMBEDDING_PROVIDER"] = "none"
 
 import pytest
 from alembic import command
@@ -35,6 +36,14 @@ def stand_in_llm(monkeypatch):
     from tests.fakes import rules_models
 
     monkeypatch.setattr(runner, "get_models", rules_models)
+
+
+@pytest.fixture(autouse=True)
+def no_embedder(monkeypatch):
+    """The knowledge base searches by keywords unless a test brings an embedder (tests/fakes.py)."""
+    from app.services import knowledge
+
+    monkeypatch.setattr(knowledge, "get_embedder", lambda: None)
 
 
 @pytest.fixture(scope="session")
