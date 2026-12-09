@@ -18,6 +18,7 @@ from app.agents.llm import Models, Usage
 from app.agents.prompts import (
     MAX_REPLY_CHARS,
     AgentReply,
+    RetryReply,
     RouteDecision,
     VisitAction,
     agent_messages,
@@ -158,6 +159,17 @@ def _visit_problem(answer: AgentReply, calendar: dict | None, *, can_book: bool,
     about, and the reply may only say a visit was booked, moved or cancelled when `visit` really does that.
     `talk` is the recent chat, without this draft."""
     visit = answer.visit if can_book else None
+    upcoming = (calendar or {}).get("upcoming") or {}
+    if (
+        visit is not None
+        and visit.action in ("book", "move")
+        and visit.slot
+        and visit.slot == upcoming.get("slot")
+    ):
+        # Seen live: the turn after booking, "book" again for the same slot. It's theirs: nothing to do.
+        answer.visit = visit = None
+        if answer.reply_says_visit in ("booked", "moved"):
+            answer.reply_says_visit = None
     if visit is not None and (problem := _action_problem(visit, calendar)):
         return problem
     if visit is not None and visit.action != "cancel" and not _time_mentioned(visit.slot or "", talk):
@@ -165,6 +177,43 @@ def _visit_problem(answer: AgentReply, calendar: dict | None, *, can_book: bool,
     said = answer.reply_says_visit
     if said and said != _DONE.get(visit.action if visit else ""):
         return f"the reply says their visit was {said}, but `visit` doesn't do that"
+    return None
+
+
+def _booking_gap(answer: AgentReply, state: ConversationState, template: IndustryTemplate) -> str | None:
+    """What must be known before a new visit is booked and isn't: the project (when there is a project
+    list) and the template's `visit_needs` (for real estate: why they're buying). Seen live: "can I
+    visit?" was booked straight away, for no project and no purpose."""
+    visit = answer.visit
+    if visit is None or visit.action != "book":
+        return None
+    names = {name_key(n): n for n in (state.get("catalog") or {}).get("names") or []}
+    # A project counts only if it came up in the chat or they showed interest before. Seen live: a
+    # project nobody had named was put in `visit`, skipping the choice and the brief.
+    chat = name_key(" ".join(m["content"] for m in _history(state)))
+    known = {name_key(n) for n in state.get("known_interests") or []}
+
+    def discussed(key: str) -> bool:
+        return key in names and (key in known or (len(key) >= 4 and key in chat))
+
+    if not discussed(name_key(visit.project or "")):
+        # Seen live: "haan" to the one project they were shown, booked without `project`. When they've
+        # shown interest in exactly one discussed project, that's the one.
+        picked = {name_key(n) for n in [*answer.interested_in, *(state.get("known_interests") or [])]}
+        picked_names = [names[k] for k in picked if discussed(k)]
+        visit.project = picked_names[0] if len(picked_names) == 1 else None
+    said = " ".join(m["content"] for m in _history(state) if m["role"] == "user").lower()
+    known = {**(state.get("qualification") or {})}
+    known.update({a.key: a.value for a in answer.answers if a.value.strip() and grounded(a.value, said)})
+    for field in template.qualification_fields:
+        if field.key in template.visit_needs and not known.get(field.key):
+            ask = f" ({field.question})" if field.question else ""
+            return f"you don't know their {field.label.lower()} yet{ask}"
+    if names and name_key(visit.project or "") not in names:
+        return (
+            "they haven't picked which project to visit: suggest by name the one or two from the project "
+            "list that suit them best and ask which they'd like to see (you'll brief them on it next)"
+        )
     return None
 
 
@@ -220,11 +269,21 @@ async def projects(state: ConversationState, config: RunnableConfig) -> Conversa
     needs = BuyerNeeds.model_validate(state.get("needs") or {})
     template = get_template(state["template_id"])
     result = match_projects(needs, catalog, stretch_pct=template.budget_stretch_pct)
+    # Projects they chose or asked about by name: the agent briefs them and books visits from these,
+    # also when they aren't among the best fits.
+    latest = name_key(next((m["content"] for m in reversed(_history(state)) if m["role"] == "user"), ""))
+    known = {name_key(n) for n in state.get("known_interests") or []}
+    chosen = [
+        p
+        for p in catalog
+        if name_key(p.name) in known or (len(name_key(p.name)) >= 4 and name_key(p.name) in latest)
+    ]
     return {
         "catalog": {
             "projects": result.projects,
             "names": [p.name for p in catalog],
             "matches": [_match_for_prompt(m) for m in result.matches],
+            "chosen": [_project_for_prompt(p) for p in chosen[:3]],
             "leftOut": result.left_out,
             # Whether the customer agreed to look above their budget or in another city (None: not asked)
             "stretchAgreed": needs.open_to_stretch,
@@ -239,22 +298,27 @@ async def projects(state: ConversationState, config: RunnableConfig) -> Conversa
     }
 
 
-def _match_for_prompt(match: Match) -> dict[str, Any]:
-    p = match.project
+def _project_for_prompt(p: ProjectInfo, configurations: tuple | None = None) -> dict[str, Any]:
     return {
         "name": p.name,
         "city": p.city,
         "locality": p.locality,
         "status": p.status.replace("_", " "),
         "possession": p.possession,
-        "fit": match.fit,
-        "extraLakh": match.extra_lakh,
         "configurations": [
             {"label": c.label, "carpetSqft": c.carpet_sqft, "price": price_range(c)}
-            for c in match.configurations
+            for c in (p.configurations if configurations is None else configurations)
         ],
         "highlights": list(p.highlights),
         "investmentPoints": list(p.investment_points),
+    }
+
+
+def _match_for_prompt(match: Match) -> dict[str, Any]:
+    return {
+        **_project_for_prompt(match.project, match.configurations),
+        "fit": match.fit,
+        "extraLakh": match.extra_lakh,
     }
 
 
@@ -320,17 +384,24 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
     used = _usage(usage)
     can_book = agent == "scheduler"
     talk = " ".join(m["content"] for m in _history(state)[-6:])
-    if problem := _visit_problem(answer, calendar, can_book=can_book, talk=talk):
-        # The reply may say it's booked when it isn't: have it written again, knowing why.
+    visit_problem = None
+    problem = _visit_problem(answer, calendar, can_book=can_book, talk=talk)
+    redo_text = _REDO
+    if can_book and not problem and (problem := _booking_gap(answer, state, template)):
+        redo_text = _ASK_FIRST
+    if problem:
+        # Written again, knowing why, but unable to book: it can only ask or offer free times.
         redo = [
-            {**messages[0], "content": messages[0]["content"] + _REDO.format(problem=problem)},
+            {**messages[0], "content": messages[0]["content"] + redo_text.format(problem=problem)},
             *messages[1:],
         ]
-        answer, again = await models.main.structured(AgentReply, redo)
+        retry, again = await models.main.structured(RetryReply, redo)
         used = _add_usage(used, _usage(again))
-    visit_problem = _visit_problem(answer, calendar, can_book=can_book, talk=talk) if problem else None
+        answer = AgentReply(**retry.model_dump())
+        if answer.reply_says_visit or claims_booking(answer.reply):  # still says it's done: don't send it
+            visit_problem = problem
     visit = None
-    if can_book and answer.visit is not None and visit_problem is None:
+    if can_book and answer.visit is not None and not problem:
         visit = answer.visit.model_dump()
     reply = strip_leaked_fields(answer.reply, template)[:MAX_REPLY_CHARS]
     handoff = (answer.handoff_reason or "").strip()[:200] or None
@@ -374,10 +445,32 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
 
 _REDO = """
 
-Your previous draft had a problem with the visit: {problem}. Write the reply again. Say a visit is \
-booked, moved or cancelled only when `visit` does exactly that in this reply, and only what the visit \
-calendar allows; if their time isn't free or it's unclear which slot they mean, offer free slots or ask \
-instead."""
+Nothing has been booked: your previous draft had a problem with the visit ({problem}). Write the reply \
+again. You can't book, move or cancel anything in this reply, so don't say anything was booked, moved \
+or cancelled. Instead: if they named a day, offer two or three free times on that day; if their time \
+isn't free, say so plainly (without blaming them) and offer the nearest free slots; if they haven't said \
+when, ask which day suits them. Once they pick a time, it will be booked."""
+
+_ASK_FIRST = """
+
+Nothing has been booked yet: before booking, one thing is missing ({problem}). Write the reply again. \
+Start by answering what they just said, so they feel heard: if they named a time that's in the free \
+slots, say that time works and you'll book it as soon as you know this; if it isn't free, say so and \
+offer the nearest free times. Then ask that one thing, warmly, as a natural next step (for example \
+"Before I book it, …"). Don't say anything is booked, and don't list how many projects there are."""
+
+_CLAIM = re.compile(
+    r"\b(?:booked|book (?:ho|kar)\w*|fix (?:ho|kar)\w*|(?:is|been|are) (?:confirmed|scheduled)|"
+    r"confirmed for|scheduled for|see you (?:on|at|then|there|tomorrow))",
+    re.IGNORECASE,
+)
+
+
+def claims_booking(reply: str) -> bool:
+    """Whether a reply states that a visit is booked ("I've booked…", "fix ho gaya", "see you on…").
+    Questions don't count ("Shall I get it booked?"). A last check on a retry that couldn't book."""
+    sentences = re.split(r"(?<=[.!?])\s+", reply)
+    return any(_CLAIM.search(s) for s in sentences if not s.rstrip(" 🙂👍").endswith("?"))
 
 
 def strip_leaked_fields(reply: str, template: IndustryTemplate) -> str:

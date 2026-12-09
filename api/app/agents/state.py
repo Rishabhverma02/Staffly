@@ -38,5 +38,6 @@ class ConversationState(TypedDict, total=False):
     answers: dict[str, str]
     score: str | None
     interests: list[str]  # project names the customer showed interest in, saved to the lead
+    known_interests: list[str]  # project names saved on the lead from earlier messages
     handoff_reason: str | None  # the AI wants a person to take over
     usage: dict[str, Any] | None  # the node's LLM call: model, tokens, cost (for the trace)

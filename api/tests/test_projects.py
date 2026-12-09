@@ -224,8 +224,8 @@ async def test_the_agent_is_given_matching_projects_and_interest_is_saved(scope,
         "to pay more: don't name or describe it yet." in prompt
     )
     assert "the nearest option is about 5 lakh above it (up to 20% above is allowed)" in prompt
-    # repeated in the last check, which models follow most closely
-    assert prompt.endswith(
+    # repeated in the last checks, which models follow most closely
+    assert prompt.splitlines()[-2] == (
         "7. It doesn't name or describe a STRETCH project (they haven't agreed to go above their budget)."
     )
     assert "Not suitable (not in Pune), don't suggest: Marina Bay." in prompt

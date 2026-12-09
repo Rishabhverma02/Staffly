@@ -18,10 +18,15 @@ qualification_fields:
     question_hinglish: "Kab tak lena plan kar rahe hain?"
   - key: purpose
     label: Purpose
+    question: "Is it to live in or as an investment?"
     question_hinglish: "Khud rehne ke liye ya investment ke liye?"
 
 # Once these answers are known, a new lead moves to the "qualified" stage.
 qualified_when: [budget, location]
+
+# Before a site visit is booked the AI must know why they're buying (and, from the project list, which
+# project they'll see): a visit without a purpose or a project is a wasted trip for the team.
+visit_needs: [purpose]
 
 stages: [new, qualified, visit_booked, negotiation, won, lost]
 booking_noun: site visit

@@ -73,16 +73,16 @@ def test_slot_names_round_trip_and_bad_ones_are_refused():
 def test_the_ai_sees_one_line_per_day_with_today_and_tomorrow_marked():
     text = describe_free_slots(free_slots(HOURS, [at(9, 10)], NOW), HOURS, NOW)
     lines = text.splitlines()
-    assert lines[0] == "- Tue 8 Dec (today) (2026-12-08): 12:00"
-    assert lines[1] == "- Wed 9 Dec (tomorrow) (2026-12-09): 11:00, 12:00"
-    assert lines[4] == "- Sat 12 Dec (2026-12-12): 10:00, 11:00, 12:00"
+    assert lines[0] == "- Tue 8 Dec (today) (2026-12-08): 12 pm"
+    assert lines[1] == "- Wed 9 Dec (tomorrow) (2026-12-09): 11 am, 12 pm (taken: 10 am)"
+    assert lines[4] == "- Sat 12 Dec (2026-12-12): 10 am, 11 am, 12 pm"
     assert when_label(at(12, 15, 30), HOURS, NOW) == "Sat 12 Dec, 3:30 pm"
 
 
 def test_hours_are_described_simply():
-    assert describe_hours(HOURS) == "Mon–Sat, 10:00–13:00"
-    assert describe_hours(VisitHours()) == "every day, 10:00–19:00"
-    assert describe_hours(VisitHours(days=(0, 2, 4))) == "Mon, Wed, Fri, 10:00–19:00"
+    assert describe_hours(HOURS) == "Mon–Sat, 10 am–1 pm"
+    assert describe_hours(VisitHours()) == "every day, 10 am–7 pm"
+    assert describe_hours(VisitHours(days=(0, 2, 4))) == "Mon, Wed, Fri, 10 am–7 pm"
 
 
 def test_visit_hour_settings_are_checked():
@@ -100,3 +100,29 @@ def test_visit_hour_settings_are_checked():
     ):
         with pytest.raises(ValidationError):
             VisitHoursSettings(**bad)
+
+
+def test_visit_times_in_documents_point_to_the_calendar():
+    from app.agents.prompts import knowledge_section, without_visit_times
+
+    pointer = "Site visit days and times: see the visit calendar."
+    cases = {  # wordings from real brochures
+        "Payment: 10% on booking. Site visits: Every day, 10 am to 6 pm. Office: Pune":
+            f"Payment: 10% on booking. {pointer} Office: Pune",
+        "Office: Baner. Site Visit Timings: Every day, 10 am to 7 pm. Prices may change.":
+            f"Office: Baner. {pointer} Prices may change.",
+        "Loans by SBI. | Site visit hours | Every day | 10 am to 7 pm | Sample flat in Tower A.":
+            f"Loans by SBI. | {pointer} Sample flat in Tower A.",
+        "Q: Site visit timings? A: Site visits are available every day from 10 am to 7 pm. Q: Parking?":
+            f"{pointer} Q: Parking?",
+    }  # fmt: skip
+    for text, expected in cases.items():
+        assert without_visit_times(text, "site visit") == expected
+    # other mentions of visits stay as they are
+    others = ("Book a site visit today and get a free gift!", "Visitor parking. Carry ID during your visit.")
+    for text in others:
+        assert without_visit_times(text, "site visit") == text
+
+    passage = [{"n": 1, "documentName": "Brochure", "text": "Site visits: Every day, 10 am to 6 pm."}]
+    assert "Every day" in knowledge_section("Acme", passage)  # no calendar: the document as it is
+    assert "Every day" not in knowledge_section("Acme", passage, "site visit")

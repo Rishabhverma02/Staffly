@@ -401,14 +401,23 @@ each trace shows what the buyer wants and which projects suit.
 When a customer wants a site visit, the *scheduler* agent sees the free slots (from Settings → Visit
 hours, minus visits already booked) and works like a receptionist:
 
-- It asks which day suits them, then offers two or three free times on that day.
+- Before any times, it asks what it doesn't know yet: why they're buying (to live in or to invest), then
+  which project they want to see, suggesting the ones that suit them.
+- Once they pick a project, it gives a short brief (where it is, configurations with prices, possession, a
+  few highlights) and asks if they'd like to come and see it.
+- Then it asks which day suits them and offers two or three free times on that day.
+- If they name a time early ("Friday 2 pm?"), it answers that first (free, or taken with the nearest
+  free times) and books it once it knows the rest. Times are written the customer's way: 2 pm, not 14:00.
 - It books only when they agree to one specific time, then confirms the day, date and time. The visit
   appears on the Visits page and the lead moves to *Visit booked*.
 - "Kal nahi ho payega, parso 4 baje?" moves their visit; "cancel kar dijiye" cancels it.
 - A time outside the visit hours (say 9 pm) goes to a person: *Visit outside visit hours: …*.
+- **Settings → Visit hours decides, not your documents.** If a brochure says "site visits every day", the AI
+  is shown "see the visit calendar" there instead, so it never offers a day you've closed.
 
 **The AI can't confirm a visit it didn't book.** The code checks every reply: the slot must be free and
-must have come up in the chat, and a reply that says "booked" must really book. If not, the AI writes
+must have come up in the chat, the purpose and the project must be known (when you have a project list),
+and a reply that says "booked" must really book. If not, the AI writes
 the reply again; if it still can't, nothing is sent and the chat goes to a person (*Couldn't book the
 visit: …*). When the team moves or cancels a visit on the Visits page, the AI writes the message to the
 customer; if it can't, a note in the chat asks the team to tell them.

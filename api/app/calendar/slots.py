@@ -96,6 +96,12 @@ def parse_slot_key(text: str | None, hours: VisitHours) -> datetime | None:
         return None
 
 
+def clock(t: time | datetime) -> str:
+    """12-hour time, the way customers say it: "2 pm", "11:30 am", "12 pm"."""
+    h = t.hour % 12 or 12
+    return f"{h}{f':{t.minute:02d}' if t.minute else ''} {'am' if t.hour < 12 else 'pm'}"
+
+
 def day_label(day: date, today: date) -> str:
     """ "Sat 13 Dec", with "today" or "tomorrow" added when it is."""
     label = f"{DAY_NAMES[day.weekday()]} {day.day} {day.strftime('%b')}"
@@ -114,21 +120,29 @@ def when_label(when: datetime, hours: VisitHours, now: datetime) -> str:
 
 
 def describe_free_slots(slots: list[datetime], hours: VisitHours, now: datetime) -> str:
-    """One line per day for the AI: "- Sat 13 Dec (2026-12-13): 10:00, 11:00, 15:00"."""
+    """One line per day for the AI: "- Sat 13 Dec (2026-12-13): 10 am, 11 am, 3 pm (taken: 12 pm, 1 pm)"."""
     today = now.astimezone(hours.tz).date()
     by_day: dict[date, list[str]] = {}
     for start in slots:
         local = start.astimezone(hours.tz)
         if (local.date() - today).days >= MAX_DAYS_SHOWN:
             break
-        by_day.setdefault(local.date(), []).append(local.strftime("%H:%M"))
-    return "\n".join(
-        f"- {day_label(day, today)} ({day.isoformat()}): {', '.join(times)}" for day, times in by_day.items()
-    )
+        by_day.setdefault(local.date(), []).append(clock(local))
+    free = set(slots)
+    earliest = now + timedelta(minutes=hours.notice_minutes)
+
+    def line(day: date, times: list[str]) -> str:
+        # Taken times are named: seen live, "2 pm works" when 2 pm was simply missing from the list.
+        taken = [clock(t) for t in slot_starts(hours, day) if t >= earliest and t not in free]
+        return f"- {day_label(day, today)} ({day.isoformat()}): {', '.join(times)}" + (
+            f" (taken: {', '.join(taken)})" if taken else ""
+        )
+
+    return "\n".join(line(day, times) for day, times in by_day.items())
 
 
 def describe_hours(hours: VisitHours) -> str:
-    """ "every day, 10:00–19:00" / "Mon–Sat, 10:00–18:00" / "Mon, Wed, Fri, 11:00–17:00"."""
+    """ "every day, 10 am–7 pm" / "Mon–Sat, 10 am–6 pm" / "Mon, Wed, Fri, 11 am–5 pm"."""
     days = sorted(set(hours.days))
     if days == list(range(7)):
         which = "every day"
@@ -136,4 +150,4 @@ def describe_hours(hours: VisitHours) -> str:
         which = f"{DAY_NAMES[days[0]]}–{DAY_NAMES[days[-1]]}"
     else:
         which = ", ".join(DAY_NAMES[d] for d in days)
-    return f"{which}, {hours.start.strftime('%H:%M')}–{hours.end.strftime('%H:%M')}"
+    return f"{which}, {clock(hours.start)}–{clock(hours.end)}"

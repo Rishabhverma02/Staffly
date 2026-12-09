@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from app.calendar.slots import (
     VisitHours,
+    clock,
     describe_free_slots,
     describe_hours,
     free_slots,
@@ -115,7 +116,7 @@ async def calendar_view(scope: TenantScope, lead_id: UUID) -> dict[str, Any]:
     project = await scope.get(Project, upcoming.project_id) if upcoming and upcoming.project_id else None
     local = at.astimezone(hours.tz)
     return {
-        "now": f"{when_label(at, hours, at).split(' (')[0]} {local.year}, {local.strftime('%H:%M')}",
+        "now": f"{when_label(at, hours, at).split(' (')[0]} {local.year}, {clock(local)}",
         "timezone": hours.timezone,
         "hours": describe_hours(hours),
         "slotMinutes": hours.slot_minutes,

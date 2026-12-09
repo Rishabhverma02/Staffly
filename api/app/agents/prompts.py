@@ -4,9 +4,10 @@ Prompts are built from the business and its industry template, so nothing here i
 Answers are Pydantic models: the LLM fills them in (structured output), so code never parses free text.
 """
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
 from app.agents.state import Intent
 from app.catalog.matching import BuyerNeeds
@@ -89,6 +90,15 @@ class AgentReply(BaseModel):
         default_factory=list,
         description="Names of projects from the project list the customer showed interest in so far",
     )
+
+
+# The second try after a visit problem: the same answer without `visit`, so it can't book, move or cancel.
+# Seen live: given a second chance, a small model repeated the same wrong booking. Without `visit` it can
+# only ask or offer times; the customer's answer is then booked normally on the next message.
+RetryReply = create_model(
+    "RetryReply",
+    **{name: (field.annotation, field) for name, field in AgentReply.model_fields.items() if name != "visit"},
+)
 
 
 # ---- Prompts --------------------------------------------------------------------------------------
@@ -197,11 +207,55 @@ _NO_KNOWLEDGE = """
 Business information: none matches this message. Don't state any facts about the business."""
 
 
-def knowledge_section(business: str, passages: list[dict]) -> str:
+_VISIT_WORD = re.compile(r"\bvisit(?:s|ing)?\b", re.IGNORECASE)
+_WHEN_WORDS = re.compile(
+    r"\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm|baje)|every\s?day|daily|roz|har din|weekdays?|weekends?|"
+    r"mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|"
+    r"timings?|hours|open|closed)\b",
+    re.IGNORECASE,
+)
+_PIECES = re.compile(r"[^.!?|\n]*(?:[.!?|\n]+|$)")  # sentences, lines and table cells, with their ends
+
+
+def without_visit_times(text: str, booking: str) -> str:
+    """Replace what a document says about visit days and hours with a pointer to the visit calendar.
+
+    Seen live: brochures said "Site visits: every day, 10 am to 7 pm" in many forms (a sentence, a
+    "Timings:" line, an FAQ, a table) and the model kept repeating it over the calendar (Mon–Fri). Visit
+    times come only from the calendar. Any sentence, line or table cell that mentions visits together
+    with days or times is replaced, and so are the bare day or time cells right after it ("| Every day |
+    10 am to 7 pm |"). Other mentions of visits stay.
+    """
+    pointer = f"{booking[0].upper()}{booking[1:]} days and times: see the visit calendar."
+    out: list[str] = []
+    after_visit_times = 0  # how many bare day/time pieces may still follow a replaced one
+    for piece in _PIECES.findall(text):
+        body = piece.rstrip(".!?|\n")
+        end = piece[len(body) :]
+        if _VISIT_WORD.search(body) and _WHEN_WORDS.search(body):
+            if not (out and out[-1].strip() == pointer):  # an FAQ's question and answer: say it once
+                lead = body[: len(body) - len(body.lstrip())]
+                out.append(lead + pointer + ("\n" if "\n" in end else ""))
+            after_visit_times = 2
+        elif after_visit_times and body.strip() and len(body.strip()) <= 30 and _WHEN_WORDS.search(body):
+            after_visit_times -= 1  # a bare "Every day" or "10 am to 7 pm" cell: part of what was replaced
+        else:
+            after_visit_times = 0 if body.strip() else after_visit_times
+            out.append(piece)
+    return "".join(out).strip()
+
+
+def knowledge_section(business: str, passages: list[dict], booking: str | None = None) -> str:
+    """The business information passages. With a visit calendar (`booking` given), visit times in them
+    are replaced by a pointer to it."""
     if not passages:
         return _NO_KNOWLEDGE
     # Concatenated, not formatted: passages are business text and may contain braces.
-    blocks = [f'\n[{p["n"]}] from "{p["documentName"]}":\n{p["text"]}' for p in passages]
+    blocks = [
+        f'\n[{p["n"]}] from "{p["documentName"]}":\n'
+        + (without_visit_times(p["text"], booking) if booking else p["text"])
+        for p in passages
+    ]
     return _KNOWLEDGE.format(business=business) + "\n".join(blocks)
 
 
@@ -225,6 +279,23 @@ pressure them.
 - Prices and project details come only from the project list and the business information. Where \
 they differ, the project list is right: the team keeps it up to date.
 - Put the names of projects they showed interest in (asked about, liked, want to see) in `interested_in`."""
+
+
+def _project_lines(p: dict) -> list[str]:
+    """A project's details, indented under its name."""
+    lines = []
+    if details := ", ".join(
+        x for x in (p.get("status"), p.get("possession") and f"possession {p['possession']}") if x
+    ):
+        lines.append(f"   {details}")
+    for c in p.get("configurations") or []:
+        size = f", {c['carpetSqft']} sq ft" if c.get("carpetSqft") else ""
+        lines.append(f"   {c['label']}{size}: {c['price']}")
+    if p.get("highlights"):
+        lines.append("   Why buyers like it: " + "; ".join(p["highlights"]))
+    if p.get("investmentPoints"):
+        lines.append("   For investors: " + "; ".join(p["investmentPoints"]))
+    return lines
 
 
 def catalog_section(business: str, catalog: dict | None, stretch_pct: int) -> str:
@@ -268,17 +339,16 @@ def catalog_section(business: str, catalog: dict | None, stretch_pct: int) -> st
         else:
             fit = "fits"
         lines.append(f"{n}. {m['name']}, {place}: {fit}.")
-        if details := ", ".join(
-            x for x in (m.get("status"), m.get("possession") and f"possession {m['possession']}") if x
-        ):
-            lines.append(f"   {details}")
-        for c in m.get("configurations") or []:
-            size = f", {c['carpetSqft']} sq ft" if c.get("carpetSqft") else ""
-            lines.append(f"   {c['label']}{size}: {c['price']}")
-        if m.get("highlights"):
-            lines.append("   Why buyers like it: " + "; ".join(m["highlights"]))
-        if m.get("investmentPoints"):
-            lines.append("   For investors: " + "; ".join(m["investmentPoints"]))
+        lines += _project_lines(m)
+    listed = {m["name"] for m in matches}
+    if chosen := [p for p in catalog.get("chosen") or [] if p["name"] not in listed]:
+        lines.append(
+            "They asked about or chose these by name: you may describe them and book visits to them."
+        )
+        for p in chosen:
+            place = ", ".join(x for x in (p.get("locality"), p["city"]) if x)
+            lines.append(f"- {p['name']}, {place}.")
+            lines += _project_lines(p)
     for reason, names in (catalog.get("leftOut") or {}).items():
         lines.append(f"Not suitable ({reason}), don't suggest: {', '.join(names)}.")
     if matches and not stretch_ok and all(m["fit"] == "stretch" for m in matches):
@@ -308,9 +378,43 @@ def catalog_check(catalog: dict | None) -> str:
 _CALENDAR = """
 
 Visit calendar: it's now {now} ({timezone}). A {booking} can happen {hours} and takes {minutes} minutes.
+This calendar is the only source for visit days and times: if a document says something else (such as \
+"every day" or other hours), the calendar is right. Offer only days and times listed below.
+Write times the way customers say them, 12-hour with am/pm ("2 pm", "11:30 am"), never "14:00". In \
+`visit.slot` use the date and the 24-hour time: 2 pm on 2026-12-11 is "2026-12-11 14:00".
 Free slots:
 {slots}
 {theirs}"""
+
+_VISIT_HOURS = """
+
+Visits happen {hours} (from the visit calendar; it overrides any visit times in documents). Don't \
+promise a day or time: the visit scheduler offers the free times."""
+
+
+def before_booking(missing: list[str], *, projects: bool) -> str:
+    """The steps before offering times: what's still unknown, then the project and a short brief."""
+    steps = [f"Ask {m}, if they haven't said." for m in missing]
+    if projects:
+        steps += [
+            "Know which project they want to see. If they haven't said, suggest the one or two from the "
+            "project list that suit them best and ask which they'd like to visit.",
+            "Once they've picked one, if this chat hasn't described it yet, give a short brief from the "
+            "project list: where it is, configurations with prices, possession, and two or three points "
+            "that suit them. Then ask if they'd like to come and see it.",
+        ]
+    if not steps:
+        return ""
+    numbered = "\n".join(f"{n}. {s}" for n, s in enumerate(steps, start=1))
+    return f"""
+Before offering times, one step per message (skip what's already done in this chat):
+{numbered}
+Then offer times. Put the project in `visit` when you book.
+If they bring up a day or time before these steps are done, don't ignore it: say whether it's free and \
+that you'll book it once you know the rest, then ask the next step. Always suggest projects by name, never \
+"we have N projects". While arranging the visit, don't ask other questions (budget, location, size) \
+unless you need them to suggest a project."""
+
 
 _BOOKING_RULES = """
 How to book:
@@ -330,7 +434,14 @@ slots. If they can only come outside the hours, set `handoff_reason` to "Visit o
 cancel. Confirm the change in your reply."""
 
 
-def calendar_section(calendar: dict | None, booking: str, *, can_book: bool) -> str:
+def calendar_section(
+    calendar: dict | None,
+    booking: str,
+    *,
+    can_book: bool,
+    missing: list[str] | None = None,
+    projects: bool = False,
+) -> str:
     """Free slots and the customer's own visit. Only the scheduler books; the others just know about it."""
     if not calendar:
         return ""
@@ -341,26 +452,37 @@ def calendar_section(calendar: dict | None, booking: str, *, can_book: bool) -> 
     else:
         theirs = f"They have no {booking} booked."
     if not can_book:
-        return f"\n\n{theirs}" if upcoming else ""
-    return _CALENDAR.format(
-        now=calendar["now"],
-        timezone=calendar["timezone"],
-        booking=booking,
-        hours=calendar["hours"],
-        minutes=calendar["slotMinutes"],
-        slots=calendar["slots"] or "- none in the next 7 days",
-        theirs=theirs,
-    ) + _BOOKING_RULES.format(booking=booking)
+        hours = _VISIT_HOURS.format(hours=calendar["hours"])
+        return hours + (f"\n{theirs}" if upcoming else "")
+    return (
+        _CALENDAR.format(
+            now=calendar["now"],
+            timezone=calendar["timezone"],
+            booking=booking,
+            hours=calendar["hours"],
+            minutes=calendar["slotMinutes"],
+            slots=calendar["slots"] or "- none in the next 7 days",
+            theirs=theirs,
+        )
+        + ("" if upcoming else before_booking(missing or [], projects=projects))
+        + _BOOKING_RULES.format(booking=booking)
+    )
 
 
 def calendar_check(calendar: dict | None, booking: str, *, can_book: bool) -> str:
-    """The last check for the scheduler: no confirmation without a booking."""
-    if not calendar or not can_book:
+    """The last check: visit days and times only from the calendar, never from a document (models follow
+    the end of a prompt most closely); for the scheduler also no confirmation without a booking."""
+    if not calendar:
         return ""
+    hours = (
+        f"Any {booking} days or times it mentions fit {calendar['hours']}, even if a document says otherwise"
+    )
+    if not can_book:
+        return hours + "."
     return (
-        f"It says a {booking} is booked, moved or cancelled only if `visit` does that in this reply, "
-        "`reply_says_visit` says honestly what the reply tells them was done, and any slot in `visit` is "
-        "copied exactly from the free slots."
+        f"{hours}; every time it offers is in the free slots. It says a {booking} is booked, moved or "
+        "cancelled only if `visit` does that in this reply, `reply_says_visit` says honestly what the reply "
+        "tells them was done, and any slot in `visit` is copied exactly from the free slots."
     )
 
 
@@ -574,10 +696,20 @@ def agent_messages(
             known=known or "- nothing yet",
             scoring=scoring,
         )
-        + knowledge_section(business, knowledge or [])
+        + knowledge_section(business, knowledge or [], template.booking_noun if calendar else None)
         + catalog_section(business, catalog, template.budget_stretch_pct)
         + (_SELLING.format(title=template.assistant_title) if catalog and catalog.get("projects") else "")
-        + calendar_section(calendar, template.booking_noun, can_book=can_book)
+        + calendar_section(
+            calendar,
+            template.booking_noun,
+            can_book=can_book,
+            missing=[
+                f.question.rstrip("?").lower() if f.question else f"their {f.label.lower()}"
+                for f in template.qualification_fields
+                if f.key in template.visit_needs and not (qualification or {}).get(f.key)
+            ],
+            projects=bool(catalog and catalog.get("projects")),
+        )
         + "\n\n"
         + _ROLE[agent].format(industry=industry, booking=template.booking_noun, business=business)
         # Last, because models (small ones especially) follow the end of a prompt most closely.

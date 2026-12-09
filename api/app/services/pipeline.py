@@ -104,6 +104,7 @@ async def run_agents(
                 "language": detect_language(inbound.text),  # reply in the language of this message
                 "messages": await conversation_history(scope, convo),
                 "qualification": dict(lead.qualification) if lead else {},
+                "known_interests": list(lead.interests or []) if lead else [],
             },
             knowledge=scoped_search(scope),
             catalog=lambda: active_projects(scope),
