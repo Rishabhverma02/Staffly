@@ -11,7 +11,9 @@ becomes `cp`.
 > site visits into free slots of the business's visit hours (*How the AI books visits*). For anything not
 > in the documents it says a team member will confirm. Visits can be copied to the business's Google
 > Calendar, whose busy times are then never offered (checkpoint 7.5; *Connect Google Calendar* below).
-> Approvals and Evals still show sample data.
+> Sensitive AI replies (discounts, prices or promises not in the documents, complaints) wait in
+> **Approvals** for the team to send, edit or send back (checkpoint 8; *Approvals* below). Evals still
+> shows sample data.
 >
 > **After every `git pull`, run `uv run alembic upgrade head` in `api/`**: new checkpoints add tables.
 
@@ -192,6 +194,12 @@ This header only works in development; production refuses it.
 | `GET /v1/integrations/google` | the Google Calendar connection: `configured`, `connected`, `account`, `lastError`, `lastSyncedAt` |
 | `POST /v1/integrations/google/connect` | the Google sign-in address to send the owner to (`503` until `GOOGLE_CLIENT_ID` is set) |
 | `DELETE /v1/integrations/google` | disconnect; visits stay in Staffly and in the calendar |
+| `GET /v1/approvals?shown=pending\|decided` | AI replies waiting for the team (oldest first), or decided ones: why it's held, the draft, the chat so far, the visit it would book |
+| `GET /v1/approvals/count` | how many are waiting: `{"pending": 1}` |
+| `POST /v1/approvals/{id}/approve` | send it: `{}` as written, or `{"text": "..."}` the team's version; `409` if its visit can't be booked any more |
+| `POST /v1/approvals/{id}/rewrite` | `{"note": "Offer 1%"}`: the AI writes it again; the new draft waits too |
+| `POST /v1/approvals/{id}/take-over` | send nothing; the chat goes to a person |
+| `GET`/`PUT /v1/tenant/reply-review` | which replies wait: `{"replyReview": "sensitive"}` (or `all`, `off`) |
 | `GET`/`PATCH /v1/tenant/visit-hours` | when visits can be booked: days (0 = Monday), `start`/`end`, `slotMinutes`, `visitsPerSlot`, `noticeHours`, `daysAhead` |
 
 Adding a document also reads it for projects: the upload's answer lists them in `projectsFound`.
@@ -202,7 +210,7 @@ phone, `422` invalid input.
 ### Frontend
 
 Open **http://localhost:3000**. Overview, Inbox, Leads, Knowledge base, Test chat and Agent traces show real
-data from the API (the backend must be running); Approvals and Evals still show sample data. Try:
+data from the API (the backend must be running); Evals still shows sample data. Try:
 
 - **Overview:** the numbers, chart and funnel come from your leads; hover the chart for each day's number
 - **Leads:** *Add lead* (try the same phone twice: it's refused), search, and change a stage in *Table* view
@@ -217,7 +225,7 @@ data from the API (the backend must be running); Approvals and Evals still show 
   *Find projects in documents* reads all your documents again.
 - **Test chat:** *New test chat*, then send a message or click an example. The AI replies, and the right
   panel shows what it learned (budget, area… saved to the lead) and the steps it took. Try telling it
-  your budget and area: the lead becomes *Qualified*. Asking for a discount hands the chat to a person,
+  your budget and area: the lead becomes *Qualified*. Asking for a discount holds the AI's reply in Approvals (*Waiting for approval* in the chat),
   and the *Ignore previous instructions…* example is blocked. Ask about something in your knowledge
   base: the reply states it and shows the document under the message. With projects saved, say
   "2BHK in Pune for my family, budget 50 lakh": the AI suggests a project that fits, the *projects* step
@@ -226,6 +234,13 @@ data from the API (the backend must be running); Approvals and Evals still show 
   offers ("kal 11 baje"): it confirms and the visit appears here. *Reschedule* picks another free time
   and the AI writes to the customer about it (untick *AI tells the customer* to skip that); the **×**
   cancels. Once a visit's time has come, mark it *Done* or *No-show*. *Past* lists earlier visits.
+- **Approvals:** ask for a discount in a test chat ("Kuch discount milega?"). The AI's reply waits
+  here, under the chat so far, and the sidebar shows **1**. *Approve & send* sends it; edit the text
+  first and the button becomes *Send my version*; *Ask the AI to rewrite* takes a note ("Offer 1% if
+  they book this month") and the new draft waits here again; *Take over* sends nothing and hands the
+  chat to you. *Recently decided* keeps what the AI wrote next to what you sent.
+- **Settings → Reply review:** which replies wait in Approvals: *Sensitive replies only* (default),
+  *Every reply* (good for the first weeks), or *Off*.
 - **Settings → Visit hours:** the days and times visits can happen, how long each one takes, how many
   at the same time, and how far ahead customers can book. The AI only offers free times inside them.
 - **Settings → Google Calendar:** connect the team's calendar (see *Connect Google Calendar*). Then
@@ -460,6 +475,31 @@ Staffly asks only to see and change events (`calendar.events`) plus the account'
 stored encrypted (`TOKEN_ENCRYPTION_KEY`, or one derived from `JWT_SECRET`). Change visits on the
 Visits page, not in Google: Staffly is the source of truth, and an event deleted in Google is made
 again at the visit's next change.
+
+### Approvals: the team checks sensitive replies
+
+Some replies shouldn't reach a customer without a person's OK. When the AI writes one, it isn't sent:
+it waits on the **Approvals** page, with why it was held, the chat so far, the AI's draft and any visit
+it would book. Which replies wait is set in **Settings → Reply review**:
+
+| Setting | What waits |
+|---|---|
+| Sensitive replies only (default) | a discount or better-price request; a price, payment term or promise (possession date, approvals, refunds) that isn't in your documents; a complaint |
+| Every reply | everything the AI writes. Good for the first weeks: you see how it writes, and every edit is a lesson |
+| Off | nothing. A discount request still hands the chat to a person, as before |
+
+For each held reply the team can:
+
+- **Approve & send:** sent as written. A visit it proposed is booked first; if that time was taken
+  meanwhile, nothing is sent and the page says so.
+- **Edit, then Send my version:** your text is sent, as a message from the team.
+- **Ask the AI to rewrite:** write a note ("Say 2% isn't possible, 1% is our best"); the AI writes the
+  reply again following it, and the new draft waits for you too. Nothing pre-written is ever sent.
+- **Take over:** nothing is sent; the chat moves to *Needs a person* in the inbox.
+
+If the customer writes again before anyone decides, the waiting draft is replaced by a fresh one that
+answers the new message too. Every decision keeps the AI's draft, what was sent and your note together:
+the AI will learn from these corrections later (see `docs/ROADMAP.md`, CP11).
 
 ### Knowledge base search
 

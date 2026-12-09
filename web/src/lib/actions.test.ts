@@ -24,6 +24,10 @@ const api = vi.hoisted(() => ({
   updateVisitHours: vi.fn(),
   connectCalendar: vi.fn(),
   disconnectCalendar: vi.fn(),
+  approve: vi.fn(),
+  rewriteApproval: vi.fn(),
+  takeOverApproval: vi.fn(),
+  setReplyReview: vi.fn(),
 }));
 const refresh = vi.hoisted(() => vi.fn());
 // Next's redirect() navigates by throwing; the fake throws too, so code after it can't run.
@@ -444,5 +448,52 @@ describe("Google Calendar", () => {
     api.disconnectCalendar.mockResolvedValue(undefined);
     expect(await disconnectCalendarAction()).toEqual({ ok: true });
     expect(refresh).toHaveBeenCalled();
+  });
+});
+
+const { approveAction, rewriteAction, takeOverAction, setReplyReviewAction } = await import("./actions");
+
+describe("approvals", () => {
+  const form = (entries: Record<string, string>) => {
+    const data = new FormData();
+    for (const [k, v] of Object.entries(entries)) data.set(k, v);
+    return data;
+  };
+
+  it("sends the draft as written, or the team's edit", async () => {
+    api.approve.mockResolvedValue({});
+    expect(await approveAction("a1", "Draft", null, form({ text: " Draft " }))).toEqual({ ok: true });
+    expect(api.approve).toHaveBeenLastCalledWith("a1", undefined); // unchanged: no edit sent
+    await approveAction("a1", "Draft", null, form({ text: "My version" }));
+    expect(api.approve).toHaveBeenLastCalledWith("a1", "My version");
+    expect(await approveAction("a1", "Draft", null, form({ text: "  " }))).toEqual({
+      ok: false,
+      error: "The reply can't be empty.",
+    });
+    expect(api.approve).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows why a held visit couldn't be booked", async () => {
+    api.approve.mockRejectedValue(new ApiError(409, "Couldn't book the visit: the slot is no longer free"));
+    expect(await approveAction("a1", "Draft", null, form({}))).toEqual({
+      ok: false,
+      error: "Couldn't book the visit: the slot is no longer free",
+    });
+  });
+
+  it("needs a note to rewrite", async () => {
+    expect(await rewriteAction("a1", null, form({ note: " " }))).toEqual({ ok: false, error: "Tell the AI what to change." });
+    api.rewriteApproval.mockResolvedValue({ approval: null });
+    expect(await rewriteAction("a1", null, form({ note: "Offer 1%" }))).toEqual({ ok: true });
+    expect(api.rewriteApproval).toHaveBeenCalledWith("a1", "Offer 1%");
+  });
+
+  it("takes over and changes the review setting", async () => {
+    api.takeOverApproval.mockResolvedValue({});
+    expect(await takeOverAction("a1")).toEqual({ ok: true });
+    api.setReplyReview.mockResolvedValue({ replyReview: "all" });
+    expect(await setReplyReviewAction("all")).toEqual({ ok: true });
+    expect(await setReplyReviewAction("sometimes" as never)).toEqual({ ok: false, error: "Choose which replies to check." });
+    expect(api.setReplyReview).toHaveBeenCalledTimes(1);
   });
 });

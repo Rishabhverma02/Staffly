@@ -168,3 +168,17 @@ async def test_each_business_has_its_own_persona(client, headers, other_tenant):
     await client.patch("/v1/tenant/persona", headers=headers, json={"name": "Rahul"})
     other = await client.get("/v1/tenant", headers={TENANT_HEADER: str(other_tenant.id)})
     assert other.json()["persona"]["name"] == "Priya"
+
+
+async def test_when_the_model_fails_the_test_chat_shows_it(client, headers, monkeypatch):
+    # Seen live: the free model's daily quota ran out and the test chat answered with a 500.
+    from app.agents import runner
+    from tests.fakes import FakeLLM, fake_models
+
+    down = RuntimeError("429 RESOURCE_EXHAUSTED")
+    monkeypatch.setattr(runner, "get_models", lambda: fake_models(fast=FakeLLM(down), main=FakeLLM(down)))
+    convo = await start(client, headers)
+    body = await say(client, headers, convo["id"], "Hi")
+    assert body["reply"] is None
+    assert body["trace"]["status"] == "error"
+    assert body["conversation"]["status"] == "needs_human"

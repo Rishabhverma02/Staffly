@@ -12,15 +12,15 @@ What's built, what's next, and why. Phase 1 is built in small checkpoints (CP), 
 | CP6.5 | Project catalog and consultative selling | Done |
 | CP7 | Site-visit booking with a built-in calendar | Done |
 | CP7.5 | Google Calendar sync | Done |
-| CP8 | **Approvals**, and saving the team's corrections | Next |
-| CP9 | **WhatsApp** (Cloud API), plus a running summary for long chats and returning customers | |
+| CP8 | **Approvals**, and saving the team's corrections | Done |
+| CP9 | **WhatsApp** (Cloud API), plus a running summary for long chats and returning customers | Next |
 | CP10 | **Evals**: replay test conversations before any change goes live | |
 | CP11 | **Learning** from conversations, approved by the team | |
 
 ### CP8 Approvals
 
-- Sensitive replies (discounts, commitments, low-confidence answers) wait for the team to approve, edit
-  or reject them before they're sent.
+- Sensitive replies (discount requests, prices or promises not in the documents, complaints; or every
+  reply, per business) wait for the team to send, edit, send back with a note, or take over.
 - **Every edit or rejection is saved** as a pair: what the AI wrote and what the team sent instead.
   These corrections are the best signal for CP11, so they are collected from day one.
 

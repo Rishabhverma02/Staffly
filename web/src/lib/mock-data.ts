@@ -1,7 +1,7 @@
 // Sample data for the screens whose API isn't built yet. All names and numbers are fictional.
 // Leads, conversations and overview numbers come from the API; each export here is replaced by its
-// checkpoint: approvals (CP8), knowledge base (CP6), evals (CP10), workspace (Phase 3).
-import type { Approval, EvalRun } from "./types";
+// checkpoint: evals (CP10), workspace (Phase 3).
+import type { EvalRun } from "./types";
 
 export const workspace = {
   name: "Sharma Realty",
@@ -9,57 +9,6 @@ export const workspace = {
   aiSpendThisMonthInr: 3840,
   aiSpendCapInr: 6000,
 };
-
-export const approvals: Approval[] = [
-  {
-    id: "A-311",
-    kind: "discount",
-    leadName: "Priya Nair",
-    requestedBy: "sales",
-    summary: "₹5L discount on Wakad 3 BHK (₹1.2Cr → ₹1.15Cr)",
-    reason: "Hot lead, ready to book this week. Visited site twice. Discount is 4.2%, above the 2% auto-approve limit.",
-    proposedAction: "Reply: “Good news Priya, we can do ₹1.15Cr if the booking amount is paid by Sunday.”",
-    risk: "high",
-    time: "12m ago",
-    status: "pending",
-  },
-  {
-    id: "A-310",
-    kind: "booking",
-    leadName: "Arjun Reddy",
-    requestedBy: "scheduler",
-    summary: "Site visit on Sunday 10 AM, outside working hours",
-    reason: "The customer asked for Sunday. The calendar marks Sunday as off for Anil.",
-    proposedAction: "Create a calendar event for Sunday 10:00–11:00 and send confirmation on email.",
-    risk: "medium",
-    time: "48m ago",
-    status: "pending",
-  },
-  {
-    id: "A-309",
-    kind: "outbound_message",
-    leadName: "Deepa Joshi",
-    requestedBy: "sales",
-    summary: "Re-engage a lost lead with the new 1 BHK launch",
-    reason: "Lead went cold 30 days ago. The new launch matches the original budget.",
-    proposedAction: "Send WhatsApp template “new_launch_v2” with the Baner 1 BHK brochure.",
-    risk: "low",
-    time: "3h ago",
-    status: "pending",
-  },
-  {
-    id: "A-305",
-    kind: "booking",
-    leadName: "Ananya Iyer",
-    requestedBy: "scheduler",
-    summary: "Second visit with family on Saturday",
-    reason: "Customer asked to bring family. Slot conflicts with another visit by 15 minutes.",
-    proposedAction: "Book Saturday 5:15 PM instead of 5 PM.",
-    risk: "low",
-    time: "Yesterday",
-    status: "approved",
-  },
-];
 
 export const evalRuns: EvalRun[] = [
   { id: "E-12", promptVersion: "sales-v7", date: "Dec 3", cases: 120, passed: 109, avgCostInr: 0.38, p50LatencyMs: 2100, note: "Added budget follow-up question" },

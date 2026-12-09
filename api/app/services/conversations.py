@@ -107,6 +107,9 @@ async def list_conversations(
 
 async def conversation_detail(scope: TenantScope, conversation_id: UUID) -> ConversationDetail:
     convo = await get_conversation(scope, conversation_id)
+    # Fresh from the database: a change in this request may have left a server-set column (updated_at)
+    # unloaded, and reading it later would need IO where none is allowed. Seen when a reply was held.
+    await scope.session.refresh(convo)
     (out,) = await _to_out(scope, [convo])
     messages = await scope.session.scalars(
         scope.select(Message)

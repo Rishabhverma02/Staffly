@@ -6,7 +6,8 @@ import { workspace } from "@/lib/mock-data";
 import { cn, formatInr } from "@/lib/utils";
 import { navItems } from "./nav-items";
 
-export function Sidebar() {
+/** `badges`: something to show after a nav item, by href (the layout passes the live approvals count). */
+export function Sidebar({ badges = {} }: { badges?: Record<string, React.ReactNode> }) {
   const pathname = usePathname();
   const spendPct = Math.round((workspace.aiSpendThisMonthInr / workspace.aiSpendCapInr) * 100);
 
@@ -20,7 +21,7 @@ export function Sidebar() {
       </div>
 
       <nav aria-label="Main" className="flex-1 space-y-0.5 px-3 py-2">
-        {navItems.map(({ href, label, Icon, count }) => {
+        {navItems.map(({ href, label, Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
             <Link
@@ -34,11 +35,7 @@ export function Sidebar() {
             >
               <Icon className="size-4" aria-hidden />
               <span className="flex-1">{label}</span>
-              {count ? (
-                <span className="tabular rounded-full bg-accent px-1.5 text-[11px] font-medium text-accent-fg">
-                  {count}
-                </span>
-              ) : null}
+              {badges[href]}
             </Link>
           );
         })}

@@ -3,6 +3,7 @@
 
 import type {
   AgentRun,
+  Approval,
   Availability,
   Booking,
   BookingStatus,
@@ -28,6 +29,7 @@ import type {
   OverviewStats,
   Page,
   Persona,
+  ReplyReview,
   Tenant,
   TestChatReply,
   VisitHours,
@@ -166,6 +168,20 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
     updateVisitHours: (body: Partial<VisitHours>) =>
       request<VisitHours>("PATCH", "/v1/tenant/visit-hours", { body }),
 
+    listApprovals: (shown: "pending" | "decided" = "pending") =>
+      request<Approval[]>("GET", "/v1/approvals", { query: { shown } }),
+    approvalCount: () => request<{ pending: number }>("GET", "/v1/approvals/count"),
+    approve: (id: string, text?: string) =>
+      request<Approval>("POST", `/v1/approvals/${encodeURIComponent(id)}/approve`, { body: text ? { text } : {} }),
+    rewriteApproval: (id: string, note: string) =>
+      request<{ approval: Approval | null }>("POST", `/v1/approvals/${encodeURIComponent(id)}/rewrite`, {
+        body: { note },
+      }),
+    takeOverApproval: (id: string) =>
+      request<Approval>("POST", `/v1/approvals/${encodeURIComponent(id)}/take-over`),
+    getReplyReview: () => request<{ replyReview: ReplyReview }>("GET", "/v1/tenant/reply-review"),
+    setReplyReview: (replyReview: ReplyReview) =>
+      request<{ replyReview: ReplyReview }>("PUT", "/v1/tenant/reply-review", { body: { replyReview } }),
     listTestChats: () => request<Page<Conversation>>("GET", "/v1/test-chat"),
     startTestChat: () => request<ConversationDetail>("POST", "/v1/test-chat"),
     sendTestMessage: (id: string, text: string) =>

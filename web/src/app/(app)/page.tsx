@@ -1,4 +1,11 @@
-import { AlertTriangle, ArrowRight, CalendarCheck, MessageSquareReply, ShieldCheck, UserPlus } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarCheck,
+  MessageSquareReply,
+  ShieldCheck,
+  UserPlus,
+} from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -11,21 +18,49 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
-import { approvals } from "@/lib/mock-data";
+import { timeAgo } from "@/lib/format";
 import type { AgentName } from "@/lib/types";
 
-// Sample until the agents run for real (CP4) and approvals exist (CP8).
-const activity: { agent: AgentName; text: string; time: string; Icon: typeof UserPlus }[] = [
-  { agent: "scheduler", text: "Booked a site visit for Rohan Mehta, Sat 11 AM", time: "4m", Icon: CalendarCheck },
-  { agent: "sales", text: "Asked for approval of a ₹5L discount for Priya Nair", time: "12m", Icon: ShieldCheck },
-  { agent: "sales", text: "Qualified Imran Shaikh: ₹60L, 2 BHK, investment", time: "38m", Icon: UserPlus },
-  { agent: "support", text: "Answered a Kharadi pricing question with 1 citation", time: "1h", Icon: MessageSquareReply },
+// Sample until the agents run for real (CP4).
+const activity: {
+  agent: AgentName;
+  text: string;
+  time: string;
+  Icon: typeof UserPlus;
+}[] = [
+  {
+    agent: "scheduler",
+    text: "Booked a site visit for Rohan Mehta, Sat 11 AM",
+    time: "4m",
+    Icon: CalendarCheck,
+  },
+  {
+    agent: "sales",
+    text: "Asked for approval of a ₹5L discount for Priya Nair",
+    time: "12m",
+    Icon: ShieldCheck,
+  },
+  {
+    agent: "sales",
+    text: "Qualified Imran Shaikh: ₹60L, 2 BHK, investment",
+    time: "38m",
+    Icon: UserPlus,
+  },
+  {
+    agent: "support",
+    text: "Answered a Kharadi pricing question with 1 citation",
+    time: "1h",
+    Icon: MessageSquareReply,
+  },
 ];
 
 export default function OverviewPage() {
   return (
     <>
-      <PageHeader title="Overview" description="How Staffly is handling your leads." />
+      <PageHeader
+        title="Overview"
+        description="How Staffly is handling your leads."
+      />
       <Suspense fallback={<NumbersSkeleton />}>
         <Numbers />
       </Suspense>
@@ -33,32 +68,19 @@ export default function OverviewPage() {
         <Card>
           <CardHeader
             title="Approvals waiting"
-            description="Risky actions the AI is not allowed to take alone"
+            description="AI replies held for you before they're sent"
             action={
-              <Link href="/approvals" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
+              <Link
+                href="/approvals"
+                className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+              >
                 All approvals <ArrowRight className="size-3" />
               </Link>
             }
           />
-          <SampleNote />
-          <ul className="divide-y divide-border px-5 py-2">
-            {approvals
-              .filter((a) => a.status === "pending")
-              .map((a) => (
-                <li key={a.id} className="flex items-start gap-3 py-3">
-                  <AlertTriangle
-                    className={a.risk === "high" ? "mt-0.5 size-4 text-critical" : "mt-0.5 size-4 text-warning"}
-                    aria-label={`${a.risk} risk`}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm">{a.summary}</p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {a.leadName} · {a.time}
-                    </p>
-                  </div>
-                </li>
-              ))}
-          </ul>
+          <Suspense fallback={<Skeleton className="mx-5 my-3 h-20" />}>
+            <WaitingApprovals />
+          </Suspense>
         </Card>
 
         <Card>
@@ -66,7 +88,10 @@ export default function OverviewPage() {
             title="Agent activity"
             description="What the AI did most recently"
             action={
-              <Link href="/traces" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
+              <Link
+                href="/traces"
+                className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+              >
                 Traces <ArrowRight className="size-3" />
               </Link>
             }
@@ -103,7 +128,8 @@ function SampleNote() {
 async function Numbers() {
   await connection();
   const stats = await loadOrError(() => api.overviewStats());
-  if (stats instanceof ApiError) return <ApiErrorNotice error={stats} what="the overview" />;
+  if (stats instanceof ApiError)
+    return <ApiErrorNotice error={stats} what="the overview" />;
   return <OverviewNumbers stats={stats} />;
 }
 
@@ -120,5 +146,47 @@ function NumbersSkeleton() {
         <Skeleton className="h-80" />
       </div>
     </div>
+  );
+}
+
+async function WaitingApprovals() {
+  await connection();
+  const pending = await loadOrError(() => api.listApprovals("pending"));
+  if (pending instanceof ApiError)
+    return (
+      <div className="p-5">
+        <ApiErrorNotice error={pending} what="the approvals" />
+      </div>
+    );
+  if (pending.length === 0)
+    return (
+      <p className="px-5 py-6 text-sm text-muted">
+        Nothing is waiting. All caught up.
+      </p>
+    );
+  const now = new Date();
+  return (
+    <ul className="divide-y divide-border px-5 py-2">
+      {pending.slice(0, 5).map((a) => (
+        <li key={a.id} className="flex items-start gap-3 py-3">
+          <AlertTriangle
+            className={
+              a.risk === "high"
+                ? "mt-0.5 size-4 text-critical"
+                : a.risk === "medium"
+                  ? "mt-0.5 size-4 text-warning"
+                  : "mt-0.5 size-4 text-muted"
+            }
+            aria-label={`${a.risk} risk`}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm">{a.summary}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {a.leadName} · {timeAgo(a.createdAt, now)}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

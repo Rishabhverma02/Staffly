@@ -167,24 +167,49 @@ export interface TestChatReply {
   reply: Message | null;
   trace: AgentRun;
   conversation: ConversationDetail;
+  /** The reply waiting in Approvals, when it was held for the team. */
+  approval?: Approval | null;
 }
 
-// ---- Not on the API yet: sample data until their checkpoints ---------------------------------------
+// ---- Approvals: AI replies held for the team ------------------------------------------------------
 
-export type ApprovalKind = "discount" | "refund" | "booking" | "outbound_message";
-export type ApprovalStatus = "pending" | "approved" | "rejected";
+/** Why a reply was held. */
+export type ApprovalKind = "discount" | "payment" | "commitment" | "complaint" | "every_reply";
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "superseded";
+/** What the team did: sent as is, edited, sent back with a note, or took the chat over. */
+export type ApprovalDecision = "sent" | "edited" | "rewrite" | "taken_over" | "superseded";
+export type ReplyReview = "all" | "sensitive" | "off";
+
+export interface ApprovalContextMessage {
+  role: "customer" | "agent" | "human";
+  text: string;
+  createdAt: string;
+}
 
 export interface Approval {
   id: string;
   kind: ApprovalKind;
-  leadName: string;
-  requestedBy: AgentName;
+  risk: "low" | "medium" | "high";
+  status: ApprovalStatus;
+  decision: ApprovalDecision | null;
   summary: string;
   reason: string;
-  proposedAction: string;
-  risk: "low" | "medium" | "high";
-  time: string;
-  status: ApprovalStatus;
+  requestedBy: AgentName;
+  /** The AI's reply, as written. */
+  draft: string;
+  /** What was sent, if anything. */
+  finalText: string | null;
+  /** The team's note when they asked for a rewrite. */
+  note: string | null;
+  /** What approving does to the customer's visit, e.g. "Book a visit Fri 11 Dec, 3:00 pm". */
+  visit: string | null;
+  leadId: string;
+  leadName: string;
+  isTest: boolean;
+  conversationId: string;
+  context: ApprovalContextMessage[];
+  createdAt: string;
+  decidedAt: string | null;
 }
 
 export type DocumentKind = "pdf" | "docx" | "text";

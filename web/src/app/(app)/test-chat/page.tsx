@@ -30,14 +30,16 @@ async function TestChat({ searchParams }: Pick<PageProps<"/test-chat">, "searchP
   const loaded = await loadOrError(async () => {
     const chats = await api.listTestChats();
     const selectedId = typeof c === "string" ? c : chats.items[0]?.id;
-    const [selected, runs] = selectedId
+    const [selected, runs, pending] = selectedId
       ? await Promise.all([
           api.getConversation(selectedId).catch(nullIfNotFound),
           api.listTraces({ conversationId: selectedId, limit: 1 }),
+          api.listApprovals("pending"),
         ])
-      : [null, null];
+      : [null, null, []];
     const lead = selected ? await api.getLead(selected.leadId).catch(nullIfNotFound) : null;
-    return { chats: chats.items, selected, lead, lastRun: runs?.items[0] ?? null };
+    const held = pending.find((a) => a.conversationId === selectedId) ?? null;
+    return { chats: chats.items, selected, lead, lastRun: runs?.items[0] ?? null, held };
   });
   if (loaded instanceof ApiError) return <ApiErrorNotice error={loaded} what="the test chat" />;
   return (
@@ -46,6 +48,7 @@ async function TestChat({ searchParams }: Pick<PageProps<"/test-chat">, "searchP
       selected={loaded.selected}
       lead={loaded.lead}
       lastRun={loaded.selected ? loaded.lastRun : null}
+      held={loaded.held}
       now={new Date().toISOString()}
     />
   );

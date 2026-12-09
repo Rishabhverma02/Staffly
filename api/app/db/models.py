@@ -70,6 +70,8 @@ class Tenant(TimestampMixin, Base):
     persona: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     # When visits can be booked: days, hours, slot length. Empty = the industry template's defaults.
     visit_hours: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Which AI replies wait for the team before they're sent: all | sensitive | off
+    reply_review: Mapped[str] = mapped_column(String(20), default="sensitive", server_default="sensitive")
 
 
 class User(TimestampMixin, Base):
@@ -152,18 +154,37 @@ class AgentRun(TimestampMixin, Base):
 
 
 class Approval(TimestampMixin, Base):
+    """An AI reply held for the team before it's sent (CP8), and what the team did with it.
+
+    The draft, what was finally sent and the team's note are kept as a pair: the corrections the AI
+    learns from later (CP11).
+    """
+
     __tablename__ = "approvals"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
     lead_id: Mapped[UUID] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"))
+    conversation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    run_id: Mapped[UUID | None] = mapped_column(ForeignKey("agent_runs.id", ondelete="SET NULL"))
+    # Why it's held: discount | payment | commitment | complaint | every_reply
     kind: Mapped[str] = mapped_column(String(30))
-    requested_by: Mapped[str] = mapped_column(String(20))
-    summary: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[str] = mapped_column(String(20))  # the agent that wrote the draft
+    summary: Mapped[str] = mapped_column(Text)  # one line for the queue, e.g. "Asked for a discount"
     reason: Mapped[str] = mapped_column(Text)
-    proposed_action: Mapped[dict] = mapped_column(JSONB)  # the exact tool call to run if approved
-    risk: Mapped[str] = mapped_column(String(10))
-    status: Mapped[str] = mapped_column(String(20), default="pending")
-    graph_thread_id: Mapped[str] = mapped_column(String(100))  # the paused LangGraph run to resume
+    draft: Mapped[str] = mapped_column(Text)  # the AI's reply, as written
+    # What happens if approved: {"visit": {...} | None, "citations": [...]}
+    proposed_action: Mapped[dict] = mapped_column(JSONB)
+    risk: Mapped[str] = mapped_column(String(10))  # low | medium | high
+    status: Mapped[str] = mapped_column(
+        String(20), default="pending"
+    )  # pending | approved | rejected | superseded
+    # What the team did: sent | edited | rewrite | taken_over | superseded
+    decision: Mapped[str | None] = mapped_column(String(20))
+    final_text: Mapped[str | None] = mapped_column(Text)  # what was sent, if anything
+    note: Mapped[str | None] = mapped_column(Text)  # the team's instruction for a rewrite
+    sent_message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
     decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

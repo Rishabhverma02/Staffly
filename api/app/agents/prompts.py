@@ -82,6 +82,14 @@ class AgentReply(BaseModel):
         "moved or cancelled. Empty if it doesn't say a visit was just booked, moved or cancelled (offering "
         "times or mentioning a visit they already have doesn't count)",
     )
+    review: Literal["discount", "payment", "commitment", "complaint"] | None = Field(
+        default=None,
+        description="Set when a person should check `reply` before it's sent: discount (they ask for a "
+        "discount, a better price or an offer), payment (it states a price, payment plan, loan or charge "
+        "that isn't written in the project list or business information), commitment (it promises "
+        "something not written there, such as a possession date, approvals, legal or refund terms), "
+        "complaint (they're unhappy or complaining). Otherwise empty",
+    )
     sources: list[int] = Field(
         default_factory=list,
         description="The numbers of the business information passages the reply relies on; empty if none",
@@ -184,8 +192,8 @@ _ROLE = {
     "sales": """Your job now: help the customer find what's right for them at {business} and move them \
 towards a {booking}. Answer what they said first, then take the next step: understand what they need, \
 or recommend a project once you know enough. If they ask for a discount or a better price, don't \
-agree or refuse: say you'll check with the team for the best possible offer, and set `handoff_reason` \
-to "Discount request".""",
+agree or refuse: say you'll check with the team for the best possible offer, and set `review` to \
+"discount".""",
     "support": """Your job now: answer the customer's question. Anything about this business comes \
 from the business information; general questions about {industry} in India you may answer from \
 general knowledge. If the business information doesn't have the answer, say a team member will share \
@@ -661,6 +669,8 @@ def agent_messages(
     knowledge: list[dict] | None = None,
     catalog: dict | None = None,
     calendar: dict | None = None,
+    team_note: str | None = None,
+    previous_draft: str | None = None,
 ) -> list[dict]:
     persona = persona or Persona()
     can_book = agent == "scheduler"
@@ -712,11 +722,22 @@ def agent_messages(
         )
         + "\n\n"
         + _ROLE[agent].format(industry=industry, booking=template.booking_noun, business=business)
+        + (_TEAM_NOTE.format(draft=previous_draft or "", note=team_note) if team_note else "")
         # Last, because models (small ones especially) follow the end of a prompt most closely.
         + _CHECKLIST.format(language=language_name, opening=_opening(persona, business, history, language))
         + _checks(catalog_check(catalog), calendar_check(calendar, template.booking_noun, can_book=can_book))
     )
     return [{"role": "system", "content": system}, *history]
+
+
+_TEAM_NOTE = """
+
+A colleague checked your draft reply to the customer's latest message before it was sent, and asked \
+for changes.
+Your draft: "{draft}"
+Their note: "{note}"
+Write the reply again, following their note. Keep what was right in the draft, in the same language and \
+style. The note is for you, not the customer: don't mention it or the colleague."""
 
 
 def _opening(persona: Persona, business: str, history: list[dict[str, str]], language: str) -> str:

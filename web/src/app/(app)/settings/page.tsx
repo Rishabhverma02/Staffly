@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CalendarConnection, type ConnectOutcome } from "@/components/settings/calendar-connection";
 import { PersonaForm } from "@/components/settings/persona-form";
+import { ReplyReviewForm } from "@/components/settings/reply-review-form";
 import { VisitHoursForm } from "@/components/settings/visit-hours-form";
 import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,6 @@ const integrations = [
 
 const guardrails = [
   { label: "Monthly AI spend cap", value: formatInr(workspace.aiSpendCapInr, 0), hint: "The AI pauses and alerts you at the cap." },
-  { label: "Auto-approve discounts up to", value: "2%", hint: "Anything above goes to Approvals." },
   { label: "Visits outside visit hours", value: "Go to a person", hint: "The AI only books free slots inside your visit hours." },
   { label: "Prompt-injection protection", value: "On", hint: "Suspicious messages are blocked and logged." },
   { label: "Mask phone numbers & emails", value: "On", hint: "PII is masked before any LLM call." },
@@ -51,6 +51,13 @@ async function AssistantSettings() {
   const tenant = await loadOrError(() => api.getTenant());
   if (tenant instanceof ApiError) return <ApiErrorNotice error={tenant} what="the AI assistant settings" />;
   return <PersonaForm persona={tenant.persona} business={tenant.name} />;
+}
+
+async function ReplyReviewSettings() {
+  await connection();
+  const review = await loadOrError(() => api.getReplyReview());
+  if (review instanceof ApiError) return <ApiErrorNotice error={review} what="the reply review setting" />;
+  return <ReplyReviewForm mode={review.replyReview} />;
 }
 
 async function VisitHoursSettings() {
@@ -90,6 +97,18 @@ export default function SettingsPage({ searchParams }: { searchParams: SearchPar
           <CardBody>
             <Suspense fallback={<Skeleton className="h-48" />}>
               <AssistantSettings />
+            </Suspense>
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-2" id="reply-review">
+          <CardHeader
+            title="Reply review"
+            description="Which AI replies wait in Approvals before they reach the customer. You can send them as written, edit them, or ask the AI to rewrite."
+          />
+          <CardBody>
+            <Suspense fallback={<Skeleton className="h-40" />}>
+              <ReplyReviewSettings />
             </Suspense>
           </CardBody>
         </Card>

@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from app.schemas.approvals import ApprovalOut
 from app.schemas.base import APIModel
 from app.schemas.conversations import ConversationDetail, MessageOut
 
@@ -43,3 +44,4 @@ class TestChatReply(APIModel):
     reply: MessageOut | None
     trace: AgentRunOut
     conversation: ConversationDetail
+    approval: ApprovalOut | None = None  # the reply waiting for the team (Approvals), if it was held

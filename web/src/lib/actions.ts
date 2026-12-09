@@ -20,6 +20,7 @@ import type {
   LeadStage,
   PersonaGender,
   PersonaTone,
+  ReplyReview,
 } from "./types";
 
 export type ActionResult = { ok: true; error?: undefined } | { ok: false; error: string };
@@ -235,6 +236,44 @@ export async function connectCalendarAction(): Promise<ActionResult> {
 
 export async function disconnectCalendarAction(): Promise<ActionResult> {
   return run(() => api.disconnectCalendar());
+}
+
+// ---- Approvals ---------------------------------------------------------------------------------
+
+/** Send a held reply: as the AI wrote it, or the team's edit of it (the form's `text`). */
+export async function approveAction(
+  approvalId: string,
+  draft: string,
+  _previous: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const edited = text(form, "text");
+  if (form.has("text") && !edited) return { ok: false, error: "The reply can't be empty." };
+  return run(() => api.approve(approvalId, edited && edited !== draft.trim() ? edited : undefined));
+}
+
+/** Send a held reply back to the AI with a note; its new draft waits here too. */
+export async function rewriteAction(
+  approvalId: string,
+  _previous: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  const note = text(form, "note");
+  if (!note) return { ok: false, error: "Tell the AI what to change." };
+  return run(() => api.rewriteApproval(approvalId, note));
+}
+
+/** Send nothing: the chat goes to a person, who replies from the inbox. */
+export async function takeOverAction(approvalId: string): Promise<ActionResult> {
+  return run(() => api.takeOverApproval(approvalId));
+}
+
+const REVIEW_MODES: ReplyReview[] = ["all", "sensitive", "off"];
+
+export async function setReplyReviewAction(mode: ReplyReview): Promise<ActionResult> {
+  const valid = oneOf(mode, REVIEW_MODES);
+  if (!valid) return { ok: false, error: "Choose which replies to check." };
+  return run(() => api.setReplyReview(valid));
 }
 
 // ---- Test chat -----------------------------------------------------------------------------------

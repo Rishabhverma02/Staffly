@@ -1,6 +1,6 @@
 """API schemas. Keep in step with the TypeScript types in web/src/lib/types.ts."""
 
-from app.schemas.approvals import Approval, ApprovalDecision
+from app.schemas.approvals import ApprovalOut, ApproveBody, ReplyReviewSettings, RewriteBody
 from app.schemas.base import AgentName, APIModel, Channel, Language, Page
 from app.schemas.conversations import (
     ConversationCreate,
@@ -40,8 +40,10 @@ __all__ = [
     "APIModel",
     "AgentName",
     "AgentRunOut",
-    "Approval",
-    "ApprovalDecision",
+    "ApprovalOut",
+    "ApproveBody",
+    "ReplyReviewSettings",
+    "RewriteBody",
     "Channel",
     "ConversationCreate",
     "ConversationDetail",

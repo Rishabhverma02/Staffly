@@ -88,10 +88,14 @@ Anything risky goes to a person for approval first.
    - **Support** answers questions from the knowledge base and cites the documents it used.
    - **Scheduler** offers free slots and books, moves or cancels the customer's visit. Code checks the
      visit before the reply is sent, and the pipeline books it before sending (see *Visits* below).
-8. **Approve if risky.** If an action breaks the template's approval policy (for example a discount above 2%),
-   the agent creates an approval and the run **pauses** at a LangGraph interrupt. The checkpoint
-   is stored in Postgres. When a person approves in the dashboard, the run resumes and carries out the exact
-   stored action. If they reject it, the agent sends a safe reply instead.
+8. **Hold if sensitive.** The agent flags a reply a person should check (`review`: discount, payment,
+   commitment, complaint), and the router's *negotiate* intent counts as a discount. Depending on the
+   business's *Reply review* setting (sensitive, all, off), the reply is held as a row in `approvals`
+   instead of being sent: the draft, why, and the visit it would book. Nothing pauses: the draft is
+   complete, and the team's decision only chooses what happens to it. **Approve** sends it (booking the
+   visit first), an **edit** sends the team's text, **rewrite** runs the agents again with the team's note
+   and holds the new draft, **take over** sends nothing. A newer customer message replaces a waiting
+   draft. Each decision keeps the draft, the sent text and the note: the corrections CP11 learns from.
 9. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
    and record the run's trace (each step with its time and cost) in the `agent_runs` table, shown on the
    dashboard's *Agent traces* page. Langfuse comes later for deeper LLM analysis.

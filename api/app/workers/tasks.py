@@ -25,7 +25,7 @@ async def process_inbound(session: AsyncSession, tenant_id: str, message_id: str
     convo = await scope.get(Conversation, message.conversation_id)
     if convo is None:
         return None
-    run, _reply = await run_agents(scope, convo, message)
+    run, _reply, _approval = await run_agents(scope, convo, message)
     await session.commit()
     return run
 

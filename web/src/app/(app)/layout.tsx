@@ -1,10 +1,20 @@
+import { Suspense } from "react";
+import { PendingBadge } from "@/components/shell/pending-badge";
 import { MobileNav, Sidebar } from "@/components/shell/sidebar";
 import { Topbar } from "@/components/shell/topbar";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
-      <Sidebar />
+      <Sidebar
+        badges={{
+          "/approvals": (
+            <Suspense fallback={null}>
+              <PendingBadge />
+            </Suspense>
+          ),
+        }}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
         <MobileNav />

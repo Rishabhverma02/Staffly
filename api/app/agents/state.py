@@ -28,7 +28,6 @@ class ConversationState(TypedDict, total=False):
     visit: dict[str, Any] | None
     blocked: bool  # set by guardrails; the graph replies safely and stops
     qualification: dict[str, str]  # answers so far, keys from the industry template
-    pending_approval_id: str | None
     # Passages from the business's documents for this message: [{n, documentId, documentName, text}].
     knowledge: list[dict[str, Any]]
     knowledge_detail: str  # how the search went, for the trace
@@ -40,4 +39,10 @@ class ConversationState(TypedDict, total=False):
     interests: list[str]  # project names the customer showed interest in, saved to the lead
     known_interests: list[str]  # project names saved on the lead from earlier messages
     handoff_reason: str | None  # the AI wants a person to take over
+    review: (
+        str | None
+    )  # why the team should check the reply first: discount | payment | commitment | complaint
+    # The team's note when they asked for a rewrite of `previous_draft` (Approvals, CP8).
+    team_note: str | None
+    previous_draft: str | None
     usage: dict[str, Any] | None  # the node's LLM call: model, tokens, cost (for the trace)

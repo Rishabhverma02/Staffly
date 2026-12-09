@@ -4,6 +4,8 @@
                                                            │ yes
         run agents (guardrails ▶ router ▶ knowledge search ▶ project matching ▶ free slots ▶ agent)
                                                            │
+                needs review (Settings → Reply review)? ──yes──▶ held in Approvals: nothing sent yet
+                                                           │ no
                        a visit the agent booked is saved first: if that fails, no reply is sent
                                                            │
                          reply stored + trace ◀── ok ──────┼── blocked / error ──▶ chat goes to a person
@@ -23,7 +25,7 @@ from app.agents.runner import GraphFailed, GraphRun, run_graph
 from app.catalog.extraction import name_key
 from app.core.templates import get_template
 from app.core.tenancy import TenantScope
-from app.db.models import AgentRun, Conversation, Lead, Message, Project, Tenant
+from app.db.models import AgentRun, Approval, Conversation, Lead, Message, Project, Tenant
 from app.guardrails.pii import mask_pii
 from app.knowledge.search import SNIPPET_CHARS
 from app.services import bookings
@@ -44,11 +46,22 @@ NO_REPLY_NOTE = "The AI didn't reply ({reason}). Please take over."
 _SCORES = {"hot", "warm", "cold"}
 
 
+# Why a reply is held for the team (Approvals), shown in the queue, and how risky sending it would be.
+REVIEW_KINDS = {
+    "discount": ("Asked for a discount or a better price", "high"),
+    "payment": ("States a price or payment term that isn't in your documents", "medium"),
+    "commitment": ("Makes a promise that isn't in your documents", "medium"),
+    "complaint": ("The customer is unhappy", "medium"),
+    "every_reply": ("Every reply is checked before it's sent", "low"),
+}
+
+
 @dataclass
 class PipelineResult:
     customer_message: Message
     reply: Message | None
     run: AgentRun
+    approval: Approval | None = None  # the reply held for the team, when it needs review
 
 
 async def handle_customer_message(
@@ -62,17 +75,21 @@ async def handle_customer_message(
         seen = await scope.session.scalar(select(Message.id).where(Message.external_id == external_id))
         if seen is not None:
             return None
-    message = await add_message(scope, convo, role="customer", text=text, external_id=external_id)
-    if convo.language is None:
+    if convo.language is None:  # before the message is saved, so they're written together
         convo.language = detect_language(text)
-    run, reply = await run_agents(scope, convo, message)
-    return PipelineResult(customer_message=message, reply=reply, run=run)
+    message = await add_message(scope, convo, role="customer", text=text, external_id=external_id)
+    run, reply, approval = await run_agents(scope, convo, message)
+    return PipelineResult(customer_message=message, reply=reply, run=run, approval=approval)
 
 
 async def run_agents(
-    scope: TenantScope, convo: Conversation, inbound: Message
-) -> tuple[AgentRun, Message | None]:
-    """Run the agents for one stored customer message. Always records a trace."""
+    scope: TenantScope, convo: Conversation, inbound: Message, *, rewrite: Approval | None = None
+) -> tuple[AgentRun, Message | None, Approval | None]:
+    """Run the agents for one stored customer message. Always records a trace.
+
+    `rewrite` is a held draft the team sent back with a note: the agents write it again following the
+    note, and the new draft is held for the team too.
+    """
     run = scope.add(
         AgentRun(
             conversation_id=convo.id,
@@ -83,12 +100,14 @@ async def run_agents(
         )
     )
 
-    if convo.status != "ai_handling":
+    if convo.status != "ai_handling" and rewrite is None:
         # A person has this chat (or it's closed): the AI stays quiet, and the trace says why.
         run.status = "skipped"
         run.steps = [_step("pipeline", f"AI paused: conversation is {convo.status.replace('_', ' ')}")]
         await scope.session.flush()
-        return run, None
+        return run, None, None
+    if rewrite is None:
+        await _supersede_drafts(scope, convo)  # a newer message: a held draft would answer the old one
 
     lead = await scope.get(Lead, convo.lead_id)
     tenant = await scope.session.get(Tenant, scope.tenant_id)
@@ -105,6 +124,8 @@ async def run_agents(
                 "messages": await conversation_history(scope, convo),
                 "qualification": dict(lead.qualification) if lead else {},
                 "known_interests": list(lead.interests or []) if lead else [],
+                "team_note": rewrite.note if rewrite else None,
+                "previous_draft": rewrite.draft if rewrite else None,
             },
             knowledge=scoped_search(scope),
             catalog=lambda: active_projects(scope),
@@ -117,17 +138,25 @@ async def run_agents(
         convo.status = "needs_human"
         await add_message(scope, convo, role="system", text=ERROR_NOTE)
         await scope.session.flush()
-        return run, None
+        return run, None, None
 
     _fill(run, result)
     await scope.session.flush()  # the run needs its id before the reply points at it
+    approval = None
+    review = _review_kind(tenant, result, rewrite)
+    if review and result.reply and lead is not None and not result.blocked:
+        approval = await _hold(scope, convo, lead, run, result, review)
+        result.state["visit"] = None  # booked only if the team approves
+    elif _flagged(result) == "discount" and not result.state.get("handoff_reason"):
+        # Reply review is off: a person still decides on discounts.
+        result.state["handoff_reason"] = "Discount request"
     if (visit := result.state.get("visit")) and lead is not None:
-        if problem := await _carry_out(scope, lead, convo, visit):
+        if problem := await carry_out_visit(scope, lead, convo, visit):
             # The reply says it's done, but it isn't: send nothing, and let a person sort it out.
             result.state["reply"] = ""
             result.state["handoff_reason"] = f"Couldn't book the visit: {problem}"
     reply = None
-    if result.reply:
+    if result.reply and approval is None:
         agent = result.replied_by if result.replied_by in ("sales", "support", "scheduler") else None
         reply = await add_message(
             scope,
@@ -145,7 +174,7 @@ async def run_agents(
         run.status = "blocked"
         convo.status = "needs_human"
         await add_message(scope, convo, role="system", text=BLOCKED_NOTE)
-    elif reply is None:  # nothing was written for the customer: never send a stand-in, call a person
+    elif reply is None and approval is None:  # nothing written for the customer: no stand-in, call a person
         reason = result.state.get("handoff_reason") or "no reply was written"
         run.status, run.error = "error", reason
         convo.status = "needs_human"
@@ -154,7 +183,73 @@ async def run_agents(
         convo.status = "needs_human"
         await add_message(scope, convo, role="system", text=HANDOFF_NOTE.format(reason=reason))
     await scope.session.flush()
-    return run, reply
+    return run, reply, approval
+
+
+def _review_kind(tenant: Tenant | None, result: GraphRun, rewrite: Approval | None) -> str | None:
+    """Why this reply must wait for the team, or None to send it now."""
+    flagged = _flagged(result)
+    if rewrite is not None:  # the team asked for a rewrite: they check the new draft too
+        return flagged if flagged in REVIEW_KINDS else rewrite.kind
+    mode = tenant.reply_review if tenant else "sensitive"
+    if mode == "all":
+        return flagged if flagged in REVIEW_KINDS else "every_reply"
+    if mode == "sensitive" and flagged in REVIEW_KINDS:
+        return flagged
+    return None
+
+
+def _flagged(result: GraphRun) -> str | None:
+    """What makes this reply sensitive, if anything."""
+    if (flagged := result.state.get("review")) in REVIEW_KINDS:
+        return flagged
+    if result.state.get("intent") == "negotiate":
+        return "discount"  # the router saw a discount request even if the agent didn't flag it
+    return None
+
+
+async def _hold(
+    scope: TenantScope, convo: Conversation, lead: Lead, run: AgentRun, result: GraphRun, kind: str
+) -> Approval:
+    """Keep the reply as a draft in Approvals instead of sending it."""
+    summary, risk = REVIEW_KINDS[kind]
+    agent = result.replied_by if result.replied_by in ("sales", "support", "scheduler") else "sales"
+    approval = scope.add(
+        Approval(
+            lead_id=lead.id,
+            conversation_id=convo.id,
+            run_id=run.id,
+            kind=kind,
+            requested_by=agent,
+            summary=summary,
+            reason=(
+                "Reply review is set to every reply."
+                if kind == "every_reply"
+                else "Sensitive replies wait for your approval (Settings → Reply review)."
+            ),
+            draft=result.reply,
+            proposed_action={"visit": result.state.get("visit"), "citations": _citations(result.state)},
+            risk=risk,
+            status="pending",
+            created_at=datetime.now(
+                UTC
+            ),  # after the message it answers (the DB's now() is the transaction's)
+        )
+    )
+    await scope.session.flush()
+    return approval
+
+
+async def _supersede_drafts(scope: TenantScope, convo: Conversation) -> None:
+    """Drafts still waiting in this chat answer an older message: the new run replaces them."""
+    for approval in await scope.session.scalars(
+        scope.select(Approval).where(Approval.conversation_id == convo.id, Approval.status == "pending")
+    ):
+        approval.status, approval.decision, approval.decided_at = (
+            "superseded",
+            "superseded",
+            datetime.now(UTC),
+        )
 
 
 def _citations(state: dict) -> list[dict]:
@@ -171,7 +266,7 @@ def _citations(state: dict) -> list[dict]:
     return citations
 
 
-async def _carry_out(scope: TenantScope, lead: Lead, convo: Conversation, visit: dict) -> str | None:
+async def carry_out_visit(scope: TenantScope, lead: Lead, convo: Conversation, visit: dict) -> str | None:
     """Book, move or cancel the visit the agent decided on. Returns why it couldn't be done, if it wasn't."""
     try:
         upcoming = await bookings.upcoming_for_lead(scope, lead.id)

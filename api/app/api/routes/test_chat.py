@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Response, status
 
 from app.core.tenancy import TenantScopeDep
 from app.schemas import ConversationDetail, ConversationOut, MessageCreate, MessageOut, Page, TestChatReply
-from app.services import conversations, test_chat, traces
+from app.services import approvals, conversations, test_chat, traces
 
 router = APIRouter()
 
@@ -43,6 +43,7 @@ async def send_test_message(
         reply=MessageOut.model_validate(result.reply) if result.reply else None,
         trace=await traces.get_trace(scope, result.run.id),
         conversation=await conversations.conversation_detail(scope, conversation_id),
+        approval=await approvals.to_out(scope, result.approval) if result.approval else None,
     )
 
 
