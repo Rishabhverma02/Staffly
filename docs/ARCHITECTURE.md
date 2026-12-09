@@ -88,14 +88,14 @@ Anything risky goes to a person for approval first.
    - **Support** answers questions from the knowledge base and cites the documents it used.
    - **Scheduler** offers free slots and books, moves or cancels the customer's visit. Code checks the
      visit before the reply is sent, and the pipeline books it before sending (see *Visits* below).
-8. **Hold if sensitive.** The agent flags a reply a person should check (`review`: discount, payment,
-   commitment, complaint), and the router's *negotiate* intent counts as a discount. Depending on the
-   business's *Reply review* setting (sensitive, all, off), the reply is held as a row in `approvals`
-   instead of being sent: the draft, why, and the visit it would book. Nothing pauses: the draft is
-   complete, and the team's decision only chooses what happens to it. **Approve** sends it (booking the
-   visit first), an **edit** sends the team's text, **rewrite** runs the agents again with the team's note
-   and holds the new draft, **take over** sends nothing. A newer customer message replaces a waiting
-   draft. Each decision keeps the draft, the sent text and the note: the corrections CP11 learns from.
+8. **Ask the team.** When only the team can answer (`ask_team`: discount, payment, commitment,
+   complaint, or a question the documents don't answer; the router's *negotiate* intent counts as a
+   discount until the team has written in the chat), the reply says the team will get back to them
+   and is sent at once. The question becomes a row in `approvals` (one open per chat: asking again
+   updates it). The team **answers** it (sent as a team message), **takes over**, or **dismisses** it;
+   a team reply from the chat answers it too. Nothing pauses. The agents get the team's latest
+   messages in the prompt as decided facts, so they build on an offer instead of asking again. Each
+   question is kept with the team's answer: what CP11 learns from.
 9. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
    and record the run's trace (each step with its time and cost) in the `agent_runs` table, shown on the
    dashboard's *Agent traces* page. Langfuse comes later for deeper LLM analysis.

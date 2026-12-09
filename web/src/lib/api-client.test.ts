@@ -214,15 +214,13 @@ describe("Google Calendar", () => {
 });
 
 describe("approvals", () => {
-  it("lists, counts, approves, rewrites and takes over", async () => {
+  it("lists, counts, answers, takes over and dismisses", async () => {
     const { fetch, api } = client(json({}));
     await api.listApprovals("decided");
     await api.approvalCount();
-    await api.approve("a 1");
-    await api.approve("a 1", "Edited reply");
-    await api.rewriteApproval("a 1", "Offer 1%");
+    await api.answerApproval("a 1", "10% off");
     await api.takeOverApproval("a 1");
-    await api.setReplyReview("all");
+    await api.dismissApproval("a 1");
     const calls = fetch.mock.calls.map((call) => {
       const [url, init] = call as unknown as [string, RequestInit];
       return [init.method, url, init.body];
@@ -230,11 +228,9 @@ describe("approvals", () => {
     expect(calls).toEqual([
       ["GET", "http://api.test/v1/approvals?shown=decided", undefined],
       ["GET", "http://api.test/v1/approvals/count", undefined],
-      ["POST", "http://api.test/v1/approvals/a%201/approve", JSON.stringify({})],
-      ["POST", "http://api.test/v1/approvals/a%201/approve", JSON.stringify({ text: "Edited reply" })],
-      ["POST", "http://api.test/v1/approvals/a%201/rewrite", JSON.stringify({ note: "Offer 1%" })],
+      ["POST", "http://api.test/v1/approvals/a%201/answer", JSON.stringify({ text: "10% off" })],
       ["POST", "http://api.test/v1/approvals/a%201/take-over", undefined],
-      ["PUT", "http://api.test/v1/tenant/reply-review", JSON.stringify({ replyReview: "all" })],
+      ["POST", "http://api.test/v1/approvals/a%201/dismiss", undefined],
     ]);
   });
 });

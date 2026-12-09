@@ -19,10 +19,12 @@ What's built, what's next, and why. Phase 1 is built in small checkpoints (CP), 
 
 ### CP8 Approvals
 
-- Sensitive replies (discount requests, prices or promises not in the documents, complaints; or every
-  reply, per business) wait for the team to send, edit, send back with a note, or take over.
-- **Every edit or rejection is saved** as a pair: what the AI wrote and what the team sent instead.
-  These corrections are the best signal for CP11, so they are collected from day one.
+- Questions only the team can answer (discounts and offers, prices or promises not in the documents,
+  complaints, anything the documents don't cover): the AI tells the customer the team will get back to
+  them, and the question waits in Approvals. The team answers it, takes over, or dismisses it; the AI
+  treats whatever the team wrote as decided and builds on it. Always on, no setting.
+- **Every question is saved with the team's answer.** These are the best signal for CP11 (they show
+  what the documents are missing), so they are collected from day one.
 
 ### CP9 WhatsApp
 

@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 
 from app.core.tenancy import TenantScope
-from app.db.models import Conversation, Lead, Message
+from app.db.models import Approval, Conversation, Lead, Message
 from app.schemas import (
     AgentName,
     Channel,
@@ -196,5 +196,11 @@ async def reply_as_human(scope: TenantScope, conversation_id: UUID, text: str) -
     message = await add_message(scope, convo, role="human", text=text)
     if convo.status != "closed":
         convo.status = "human_handling"
+    # The team answered in the chat: a question waiting in Approvals is answered by this message
+    for approval in await scope.session.scalars(
+        scope.select(Approval).where(Approval.conversation_id == convo.id, Approval.status == "pending")
+    ):
+        approval.final_text, approval.sent_message_id = text, message.id
+        approval.status, approval.decision, approval.decided_at = "approved", "answered", datetime.now(UTC)
     await scope.session.flush()
     return message

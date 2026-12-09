@@ -4,11 +4,12 @@
                                                            │ yes
         run agents (guardrails ▶ router ▶ knowledge search ▶ project matching ▶ free slots ▶ agent)
                                                            │
-                needs review (Settings → Reply review)? ──yes──▶ held in Approvals: nothing sent yet
-                                                           │ no
                        a visit the agent booked is saved first: if that fails, no reply is sent
                                                            │
                          reply stored + trace ◀── ok ──────┼── blocked / error ──▶ chat goes to a person
+                                │
+        only the team can answer (a discount, a price, a promise, a complaint, something the documents
+        don't say)? the reply said the team will get back to them, and the question waits in Approvals
 
 Every channel uses it: the dashboard's test chat now, WhatsApp (CP9) through the Celery worker.
 Failures never lose the customer's message, and always leave a trace and a person in charge.
@@ -46,14 +47,15 @@ NO_REPLY_NOTE = "The AI didn't reply ({reason}). Please take over."
 _SCORES = {"hot", "warm", "cold"}
 
 
-# Why a reply is held for the team (Approvals), shown in the queue, and how risky sending it would be.
-REVIEW_KINDS = {
-    "discount": ("Asked for a discount or a better price", "high"),
-    "payment": ("States a price or payment term that isn't in your documents", "medium"),
-    "commitment": ("Makes a promise that isn't in your documents", "medium"),
+# Questions only the team can answer (Approvals): what the queue says, and how much is at stake.
+TEAM_QUESTIONS = {
+    "discount": ("Asked for a discount or an offer", "high"),
+    "payment": ("Asked about a price or payment that isn't in your documents", "medium"),
+    "commitment": ("Wants a promise only the team can make", "medium"),
     "complaint": ("The customer is unhappy", "medium"),
-    "every_reply": ("Every reply is checked before it's sent", "low"),
+    "question": ("Asked something your documents don't answer", "low"),
 }
+TEAM_SAID = 5  # how many of the team's messages the agents are reminded of
 
 
 @dataclass
@@ -61,7 +63,7 @@ class PipelineResult:
     customer_message: Message
     reply: Message | None
     run: AgentRun
-    approval: Approval | None = None  # the reply held for the team, when it needs review
+    approval: Approval | None = None  # the question for the team, when there is one
 
 
 async def handle_customer_message(
@@ -83,13 +85,9 @@ async def handle_customer_message(
 
 
 async def run_agents(
-    scope: TenantScope, convo: Conversation, inbound: Message, *, rewrite: Approval | None = None
+    scope: TenantScope, convo: Conversation, inbound: Message
 ) -> tuple[AgentRun, Message | None, Approval | None]:
-    """Run the agents for one stored customer message. Always records a trace.
-
-    `rewrite` is a held draft the team sent back with a note: the agents write it again following the
-    note, and the new draft is held for the team too.
-    """
+    """Run the agents for one stored customer message. Always records a trace."""
     run = scope.add(
         AgentRun(
             conversation_id=convo.id,
@@ -100,17 +98,16 @@ async def run_agents(
         )
     )
 
-    if convo.status != "ai_handling" and rewrite is None:
+    if convo.status != "ai_handling":
         # A person has this chat (or it's closed): the AI stays quiet, and the trace says why.
         run.status = "skipped"
         run.steps = [_step("pipeline", f"AI paused: conversation is {convo.status.replace('_', ' ')}")]
         await scope.session.flush()
         return run, None, None
-    if rewrite is None:
-        await _supersede_drafts(scope, convo)  # a newer message: a held draft would answer the old one
 
     lead = await scope.get(Lead, convo.lead_id)
     tenant = await scope.session.get(Tenant, scope.tenant_id)
+    team_said = await _team_said(scope, convo)
     try:
         result = await run_graph(
             {
@@ -124,8 +121,7 @@ async def run_agents(
                 "messages": await conversation_history(scope, convo),
                 "qualification": dict(lead.qualification) if lead else {},
                 "known_interests": list(lead.interests or []) if lead else [],
-                "team_note": rewrite.note if rewrite else None,
-                "previous_draft": rewrite.draft if rewrite else None,
+                "team_said": team_said,
             },
             knowledge=scoped_search(scope),
             catalog=lambda: active_projects(scope),
@@ -142,21 +138,13 @@ async def run_agents(
 
     _fill(run, result)
     await scope.session.flush()  # the run needs its id before the reply points at it
-    approval = None
-    review = _review_kind(tenant, result, rewrite)
-    if review and result.reply and lead is not None and not result.blocked:
-        approval = await _hold(scope, convo, lead, run, result, review)
-        result.state["visit"] = None  # booked only if the team approves
-    elif _flagged(result) == "discount" and not result.state.get("handoff_reason"):
-        # Reply review is off: a person still decides on discounts.
-        result.state["handoff_reason"] = "Discount request"
     if (visit := result.state.get("visit")) and lead is not None:
         if problem := await carry_out_visit(scope, lead, convo, visit):
             # The reply says it's done, but it isn't: send nothing, and let a person sort it out.
             result.state["reply"] = ""
             result.state["handoff_reason"] = f"Couldn't book the visit: {problem}"
     reply = None
-    if result.reply and approval is None:
+    if result.reply:
         agent = result.replied_by if result.replied_by in ("sales", "support", "scheduler") else None
         reply = await add_message(
             scope,
@@ -174,7 +162,7 @@ async def run_agents(
         run.status = "blocked"
         convo.status = "needs_human"
         await add_message(scope, convo, role="system", text=BLOCKED_NOTE)
-    elif reply is None and approval is None:  # nothing written for the customer: no stand-in, call a person
+    elif reply is None:  # nothing written for the customer: no stand-in, call a person
         reason = result.state.get("handoff_reason") or "no reply was written"
         run.status, run.error = "error", reason
         convo.status = "needs_human"
@@ -182,74 +170,71 @@ async def run_agents(
     elif reason := result.state.get("handoff_reason"):
         convo.status = "needs_human"
         await add_message(scope, convo, role="system", text=HANDOFF_NOTE.format(reason=reason))
+    approval = None
+    if reply is not None and lead is not None and convo.status == "ai_handling":
+        if kind := _for_the_team(result, team_said):
+            approval = await _ask_team(scope, convo, lead, run, inbound, reply, kind)
     await scope.session.flush()
     return run, reply, approval
 
 
-def _review_kind(tenant: Tenant | None, result: GraphRun, rewrite: Approval | None) -> str | None:
-    """Why this reply must wait for the team, or None to send it now."""
-    flagged = _flagged(result)
-    if rewrite is not None:  # the team asked for a rewrite: they check the new draft too
-        return flagged if flagged in REVIEW_KINDS else rewrite.kind
-    mode = tenant.reply_review if tenant else "sensitive"
-    if mode == "all":
-        return flagged if flagged in REVIEW_KINDS else "every_reply"
-    if mode == "sensitive" and flagged in REVIEW_KINDS:
-        return flagged
+def _for_the_team(result: GraphRun, team_said: list[str]) -> str | None:
+    """What only the team can answer in this message, if anything."""
+    if (kind := result.state.get("ask_team")) in TEAM_QUESTIONS:
+        return kind
+    if result.state.get("intent") == "negotiate" and not team_said:
+        # The router saw a discount request the agent didn't flag. Once the team has written in this
+        # chat, the agent knows what they offered: only its own flag counts then.
+        return "discount"
     return None
 
 
-def _flagged(result: GraphRun) -> str | None:
-    """What makes this reply sensitive, if anything."""
-    if (flagged := result.state.get("review")) in REVIEW_KINDS:
-        return flagged
-    if result.state.get("intent") == "negotiate":
-        return "discount"  # the router saw a discount request even if the agent didn't flag it
-    return None
-
-
-async def _hold(
-    scope: TenantScope, convo: Conversation, lead: Lead, run: AgentRun, result: GraphRun, kind: str
+async def _ask_team(
+    scope: TenantScope,
+    convo: Conversation,
+    lead: Lead,
+    run: AgentRun,
+    inbound: Message,
+    reply: Message,
+    kind: str,
 ) -> Approval:
-    """Keep the reply as a draft in Approvals instead of sending it."""
-    summary, risk = REVIEW_KINDS[kind]
-    agent = result.replied_by if result.replied_by in ("sales", "support", "scheduler") else "sales"
-    approval = scope.add(
-        Approval(
-            lead_id=lead.id,
-            conversation_id=convo.id,
-            run_id=run.id,
-            kind=kind,
-            requested_by=agent,
-            summary=summary,
-            reason=(
-                "Reply review is set to every reply."
-                if kind == "every_reply"
-                else "Sensitive replies wait for your approval (Settings → Reply review)."
-            ),
-            draft=result.reply,
-            proposed_action={"visit": result.state.get("visit"), "citations": _citations(result.state)},
-            risk=risk,
-            status="pending",
-            created_at=datetime.now(
-                UTC
-            ),  # after the message it answers (the DB's now() is the transaction's)
-        )
+    """Put the customer's question in Approvals. One open question per chat: asking again updates it."""
+    summary, risk = TEAM_QUESTIONS[kind]
+    agent = reply.agent or "sales"
+    approval = await scope.session.scalar(
+        scope.select(Approval).where(Approval.conversation_id == convo.id, Approval.status == "pending")
     )
+    if approval is None:
+        approval = scope.add(
+            Approval(
+                lead_id=lead.id,
+                conversation_id=convo.id,
+                status="pending",
+                proposed_action={},
+                # now, after the message it answers (the DB's now() is the transaction's)
+                created_at=datetime.now(UTC),
+            )
+        )
+    elif TEAM_QUESTIONS[approval.kind][1] == "high" and risk != "high":
+        summary, risk, kind = approval.summary, approval.risk, approval.kind  # keep the bigger question
+    if approval.question is None or kind != approval.kind:  # a nudge ("?") keeps the real question
+        approval.question = inbound.text
+    approval.kind, approval.summary, approval.risk, approval.requested_by = kind, summary, risk, agent
+    approval.reason = "The AI told the customer the team will get back to them."
+    approval.draft, approval.run_id = reply.text, run.id
     await scope.session.flush()
     return approval
 
 
-async def _supersede_drafts(scope: TenantScope, convo: Conversation) -> None:
-    """Drafts still waiting in this chat answer an older message: the new run replaces them."""
-    for approval in await scope.session.scalars(
-        scope.select(Approval).where(Approval.conversation_id == convo.id, Approval.status == "pending")
-    ):
-        approval.status, approval.decision, approval.decided_at = (
-            "superseded",
-            "superseded",
-            datetime.now(UTC),
-        )
+async def _team_said(scope: TenantScope, convo: Conversation) -> list[str]:
+    """The team's latest messages in this chat, oldest first: decided, the agents build on them."""
+    rows = await scope.session.scalars(
+        scope.select(Message, Message.text)
+        .where(Message.conversation_id == convo.id, Message.role == "human")
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(TEAM_SAID)
+    )
+    return [mask_pii(text) for text in reversed(list(rows))]
 
 
 def _citations(state: dict) -> list[dict]:

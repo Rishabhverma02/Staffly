@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { api } from "@/lib/api";
 
-/** How many AI replies wait in Approvals, next to the nav item. Nothing when none (or the API is down). */
+/** How many customer questions wait in Approvals, next to the nav item. Nothing when none (or the API is down). */
 export async function PendingBadge() {
   await connection();
   let pending = 0;

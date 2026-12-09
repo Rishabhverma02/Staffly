@@ -10,6 +10,7 @@ import { ApiError } from "./api-client";
 import { MAX_UPLOAD_BYTES } from "./knowledge";
 import { projectFromDraft, type ProjectDraft } from "./projects";
 import type {
+  Approval,
   Availability,
   BookingStatus,
   ConversationStatus,
@@ -20,7 +21,6 @@ import type {
   LeadStage,
   PersonaGender,
   PersonaTone,
-  ReplyReview,
 } from "./types";
 
 export type ActionResult = { ok: true; error?: undefined } | { ok: false; error: string };
@@ -240,40 +240,33 @@ export async function disconnectCalendarAction(): Promise<ActionResult> {
 
 // ---- Approvals ---------------------------------------------------------------------------------
 
-/** Send a held reply: as the AI wrote it, or the team's edit of it (the form's `text`). */
-export async function approveAction(
-  approvalId: string,
-  draft: string,
-  _previous: ActionResult | null,
-  form: FormData,
-): Promise<ActionResult> {
-  const edited = text(form, "text");
-  if (form.has("text") && !edited) return { ok: false, error: "The reply can't be empty." };
-  return run(() => api.approve(approvalId, edited && edited !== draft.trim() ? edited : undefined));
-}
-
-/** Send a held reply back to the AI with a note; its new draft waits here too. */
-export async function rewriteAction(
+/** Send the team's answer to the customer, as a message from the team. The AI builds on it. */
+export async function answerAction(
   approvalId: string,
   _previous: ActionResult | null,
   form: FormData,
 ): Promise<ActionResult> {
-  const note = text(form, "note");
-  if (!note) return { ok: false, error: "Tell the AI what to change." };
-  return run(() => api.rewriteApproval(approvalId, note));
+  const answer = text(form, "answer");
+  if (!answer) return { ok: false, error: "Write your answer first." };
+  return run(() => api.answerApproval(approvalId, answer));
 }
 
-/** Send nothing: the chat goes to a person, who replies from the inbox. */
+/** No answer needed. */
+export async function dismissAction(approvalId: string): Promise<ActionResult> {
+  return run(() => api.dismissApproval(approvalId));
+}
+
+/** A person replies from the chat, which opens; the AI pauses until it's handed back. */
 export async function takeOverAction(approvalId: string): Promise<ActionResult> {
-  return run(() => api.takeOverApproval(approvalId));
-}
-
-const REVIEW_MODES: ReplyReview[] = ["all", "sensitive", "off"];
-
-export async function setReplyReviewAction(mode: ReplyReview): Promise<ActionResult> {
-  const valid = oneOf(mode, REVIEW_MODES);
-  if (!valid) return { ok: false, error: "Choose which replies to check." };
-  return run(() => api.setReplyReview(valid));
+  let approval: Approval;
+  try {
+    approval = await api.takeOverApproval(approvalId);
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, error: error.message };
+    throw error;
+  }
+  const page = approval.isTest ? "/test-chat" : "/inbox";
+  redirect(`${page}?c=${encodeURIComponent(approval.conversationId)}`);
 }
 
 // ---- Test chat -----------------------------------------------------------------------------------

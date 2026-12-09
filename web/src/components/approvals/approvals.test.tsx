@@ -4,36 +4,35 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Approval } from "@/lib/types";
 
 const actions = vi.hoisted(() => ({
-  approveAction: vi.fn(),
-  rewriteAction: vi.fn(),
+  sendReplyAction: vi.fn(),
+  answerAction: vi.fn(),
+  dismissAction: vi.fn(),
   takeOverAction: vi.fn(),
-  setReplyReviewAction: vi.fn(),
 }));
 vi.mock("@/lib/actions", () => actions);
 
 const { ApprovalQueue } = await import("./approval-queue");
-const { ReplyReviewForm } = await import("@/components/settings/reply-review-form");
-const { HeldReply, LastRun } = await import("@/components/test-chat/test-chat-view");
+const { TeamQuestion } = await import("@/components/test-chat/test-chat-view");
 
 const now = "2026-12-09T10:00:00Z";
-const held: Approval = {
+const question: Approval = {
   id: "a1",
   kind: "discount",
   risk: "high",
   status: "pending",
   decision: null,
-  summary: "Asked for a discount or a better price",
-  reason: "Sensitive replies wait for your approval (Settings â†’ Reply review).",
-  requestedBy: "sales",
+  summary: "Asked for a discount or an offer",
+  question: "Kuch discount milega?",
   draft: "Main team se best offer check karke batati hoon.",
   finalText: null,
-  note: null,
-  visit: "Book a visit Fri 11 Dec, 3:00 pm at Sunrise Residency",
   leadId: "l1",
   leadName: "Rohan Mehta",
   isTest: false,
   conversationId: "c1",
-  context: [{ role: "customer", text: "Kuch discount milega?", createdAt: "2026-12-09T09:58:00Z" }],
+  context: [
+    { role: "customer", text: "Kuch discount milega?", createdAt: "2026-12-09T09:58:00Z" },
+    { role: "agent", text: "Main team se best offer check karke batati hoon.", createdAt: "2026-12-09T09:58:05Z" },
+  ],
   createdAt: "2026-12-09T09:58:00Z",
   decidedAt: null,
 };
@@ -41,93 +40,73 @@ const held: Approval = {
 beforeEach(() => vi.clearAllMocks());
 
 describe("ApprovalQueue", () => {
-  it("shows the chat, the AI's draft and what sending also does", () => {
-    render(<ApprovalQueue pending={[held]} decided={[]} now={now} />);
-    expect(screen.getByText("Asked for a discount or a better price")).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "The chat so far" })).getByText("Kuch discount milega?")).toBeInTheDocument();
-    expect(screen.getByLabelText(/The AI's reply/)).toHaveValue(held.draft);
-    expect(screen.getByText(held.visit!)).toBeInTheDocument();
+  it("shows what they asked, what the AI told them, and an empty answer box", () => {
+    render(<ApprovalQueue pending={[question]} decided={[]} now={now} />);
+    expect(screen.getByText("Asked for a discount or an offer")).toBeInTheDocument();
+    const chat = within(screen.getByRole("list", { name: "The chat so far" }));
+    expect(chat.getByText("Kuch discount milega?")).toBeInTheDocument();
+    expect(chat.getByText(question.draft)).toBeInTheDocument();
+    expect(screen.getByText(/The AI told them the team will get back to them/)).toBeInTheDocument();
+    const box = screen.getByLabelText("Your answer");
+    expect(box).toHaveValue("");
+    expect(box).toHaveAttribute("placeholder", expect.stringMatching(/10% off/));
+    expect(screen.getByRole("button", { name: "Send answer" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Rohan Mehta" })).toHaveAttribute("href", "/inbox?c=c1");
   });
 
-  it("approves as written, or sends the team's version", async () => {
-    actions.approveAction.mockResolvedValue({ ok: true });
-    render(<ApprovalQueue pending={[held]} decided={[]} now={now} />);
-    await userEvent.click(screen.getByRole("button", { name: "Approve & send" }));
-    expect(actions.approveAction).toHaveBeenCalledTimes(1);
-
-    const box = screen.getByLabelText(/The AI's reply/);
-    await userEvent.clear(box);
-    await userEvent.type(box, "We can offer 1% this month.");
-    await userEvent.click(screen.getByRole("button", { name: "Send my version" }));
-    const form = actions.approveAction.mock.calls[1][3] as FormData;
-    expect(form.get("text")).toBe("We can offer 1% this month.");
+  it("sends the team's answer with the button or Enter", async () => {
+    actions.answerAction.mockResolvedValue({ ok: true });
+    render(<ApprovalQueue pending={[question]} decided={[]} now={now} />);
+    const box = screen.getByLabelText("Your answer");
+    await userEvent.type(box, "10% off for the first 10 buyers");
+    await userEvent.click(screen.getByRole("button", { name: "Send answer" }));
+    expect((actions.answerAction.mock.calls[0][2] as FormData).get("answer")).toBe("10% off for the first 10 buyers");
+    await userEvent.type(box, "{Enter}");
+    expect(actions.answerAction).toHaveBeenCalledTimes(2);
   });
 
-  it("asks the AI to rewrite with a note, and shows errors", async () => {
-    actions.rewriteAction.mockResolvedValue({ ok: false, error: "This draft was already decided" });
-    render(<ApprovalQueue pending={[held]} decided={[]} now={now} />);
-    await userEvent.click(screen.getByRole("button", { name: "Ask the AI to rewrite" }));
-    await userEvent.type(screen.getByLabelText("What should the AI change?"), "Offer 1%");
-    await userEvent.click(screen.getByRole("button", { name: "Rewrite" }));
-    expect((actions.rewriteAction.mock.calls[0][2] as FormData).get("note")).toBe("Offer 1%");
-    expect(await screen.findByRole("alert")).toHaveTextContent("This draft was already decided");
+  it("shows errors", async () => {
+    actions.answerAction.mockResolvedValue({ ok: false, error: "This question was already dealt with" });
+    render(<ApprovalQueue pending={[question]} decided={[]} now={now} />);
+    await userEvent.type(screen.getByLabelText("Your answer"), "Hi{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This question was already dealt with");
   });
 
-  it("takes over", async () => {
+  it("takes over, or needs no answer", async () => {
     actions.takeOverAction.mockResolvedValue({ ok: true });
-    render(<ApprovalQueue pending={[held]} decided={[]} now={now} />);
+    actions.dismissAction.mockResolvedValue({ ok: true });
+    render(<ApprovalQueue pending={[question]} decided={[]} now={now} />);
     await userEvent.click(screen.getByRole("button", { name: "Take over" }));
     expect(actions.takeOverAction).toHaveBeenCalledWith("a1");
+    await userEvent.click(screen.getByRole("button", { name: "No answer needed" }));
+    expect(actions.dismissAction).toHaveBeenCalledWith("a1");
   });
 
-  it("shows the correction for an edited reply, and when nothing waits", () => {
-    const edited: Approval = {
-      ...held,
+  it("shows the question with the team's answer once decided, linked to the chat", () => {
+    const answered: Approval = {
+      ...question,
       status: "approved",
-      decision: "edited",
-      finalText: "We can offer 1% this month.",
+      decision: "answered",
+      finalText: "10% off for the first 10 buyers",
       decidedAt: now,
     };
-    render(<ApprovalQueue pending={[]} decided={[edited]} now={now} />);
-    expect(screen.getByText("All caught up. No reply is waiting.")).toBeInTheDocument();
-    expect(screen.getByText("Edited & sent")).toBeInTheDocument();
-    expect(screen.getByText("We can offer 1% this month.")).toBeInTheDocument();
+    render(<ApprovalQueue pending={[]} decided={[answered]} now={now} />);
+    expect(screen.getByText("All caught up. No customer is waiting on you.")).toBeInTheDocument();
+    expect(screen.getByText("Answered")).toBeInTheDocument();
+    expect(screen.getByText("Kuch discount milega?")).toBeInTheDocument();
+    expect(screen.getByText("10% off for the first 10 buyers")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Rohan Mehta" })).toHaveAttribute("href", "/inbox?c=c1");
   });
 });
 
-describe("ReplyReviewForm", () => {
-  it("saves the chosen mode", async () => {
-    actions.setReplyReviewAction.mockResolvedValue({ ok: true });
-    render(<ReplyReviewForm mode="sensitive" />);
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("radio", { name: /^Every reply/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(actions.setReplyReviewAction).toHaveBeenCalledWith("all");
-  });
-});
-
-describe("HeldReply", () => {
-  it("tells the tester the reply waits for approval", () => {
+describe("TeamQuestion", () => {
+  it("tells the tester the question went to the team", () => {
     render(
       <ol>
-        <HeldReply approval={{ ...held, isTest: true }} />
+        <TeamQuestion approval={{ ...question, isTest: true }} />
       </ol>,
     );
-    expect(screen.getByText(/Waiting for approval/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Review it in Approvals" })).toHaveAttribute("href", "/approvals");
-  });
-});
-
-describe("LastRun", () => {
-  it("says the reply is waiting, not replied, when it was held", () => {
-    const run = {
-      id: "r1", conversationId: "c1", status: "ok", intent: "negotiate", agent: "sales", totalMs: 1200,
-      steps: [], costInr: 0.02, error: null, createdAt: now, leadName: "Test customer", customerMessage: "Discount?",
-    } as unknown as Parameters<typeof LastRun>[0]["run"];
-    const { rerender } = render(<LastRun run={run} held />);
-    expect(screen.getByText("Waiting for approval")).toBeInTheDocument();
-    rerender(<LastRun run={run} />);
-    expect(screen.queryByText("Waiting for approval")).not.toBeInTheDocument();
+    expect(screen.getByText(/Asked the team: asked for a discount or an offer/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Answer it in Approvals" })).toHaveAttribute("href", "/approvals");
   });
 });

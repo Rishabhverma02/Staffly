@@ -167,18 +167,27 @@ export interface TestChatReply {
   reply: Message | null;
   trace: AgentRun;
   conversation: ConversationDetail;
-  /** The reply waiting in Approvals, when it was held for the team. */
+  /** The question this message put in Approvals for the team, if any. */
   approval?: Approval | null;
 }
 
-// ---- Approvals: AI replies held for the team ------------------------------------------------------
+// ---- Approvals: questions only the team can answer ------------------------------------------------
 
-/** Why a reply was held. */
-export type ApprovalKind = "discount" | "payment" | "commitment" | "complaint" | "every_reply";
+/** What the question is about. `every_reply` only appears in older history. */
+export type ApprovalKind = "discount" | "payment" | "commitment" | "complaint" | "question" | "every_reply";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "superseded";
-/** What the team did: sent as is, edited, sent back with a note, or took the chat over. */
-export type ApprovalDecision = "sent" | "edited" | "rewrite" | "taken_over" | "superseded";
-export type ReplyReview = "all" | "sensitive" | "off";
+/**
+ * What the team did: answered it, took the chat over, or dismissed it. sent / edited / rewrite /
+ * superseded: from the first version, when Approvals held AI replies before sending them.
+ */
+export type ApprovalDecision =
+  | "answered"
+  | "taken_over"
+  | "dismissed"
+  | "sent"
+  | "edited"
+  | "rewrite"
+  | "superseded";
 
 export interface ApprovalContextMessage {
   role: "customer" | "agent" | "human";
@@ -192,17 +201,14 @@ export interface Approval {
   risk: "low" | "medium" | "high";
   status: ApprovalStatus;
   decision: ApprovalDecision | null;
+  /** One line for the queue, e.g. "Asked for a discount or an offer". */
   summary: string;
-  reason: string;
-  requestedBy: AgentName;
-  /** The AI's reply, as written. */
+  /** The customer's message. */
+  question: string | null;
+  /** What the AI replied: that the team will get back to them. */
   draft: string;
-  /** What was sent, if anything. */
+  /** The team's answer, if any. */
   finalText: string | null;
-  /** The team's note when they asked for a rewrite. */
-  note: string | null;
-  /** What approving does to the customer's visit, e.g. "Book a visit Fri 11 Dec, 3:00 pm". */
-  visit: string | null;
   leadId: string;
   leadName: string;
   isTest: boolean;

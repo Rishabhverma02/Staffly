@@ -15,7 +15,7 @@ export default function ApprovalsPage() {
     <>
       <PageHeader
         title="Approvals"
-        description="AI replies held for you before they reach the customer: discounts, prices or promises that aren't in your documents, complaints. Choose which replies wait here in Settings → Reply review."
+        description="Questions only your team can answer: discounts and offers, prices or promises that aren't in your documents, complaints, anything your documents don't cover. The AI has already told the customer you'll get back to them."
       />
       <Suspense fallback={<Skeleton className="h-64" />}>
         <Queue />

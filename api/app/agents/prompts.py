@@ -82,13 +82,15 @@ class AgentReply(BaseModel):
         "moved or cancelled. Empty if it doesn't say a visit was just booked, moved or cancelled (offering "
         "times or mentioning a visit they already have doesn't count)",
     )
-    review: Literal["discount", "payment", "commitment", "complaint"] | None = Field(
+    ask_team: Literal["discount", "payment", "commitment", "complaint", "question"] | None = Field(
         default=None,
-        description="Set when a person should check `reply` before it's sent: discount (they ask for a "
-        "discount, a better price or an offer), payment (it states a price, payment plan, loan or charge "
-        "that isn't written in the project list or business information), commitment (it promises "
-        "something not written there, such as a possession date, approvals, legal or refund terms), "
-        "complaint (they're unhappy or complaining). Otherwise empty",
+        description="Set when the customer needs an answer only the team can give, and `reply` says you'll "
+        "check with the team: discount (they ask for a discount, a better price or an offer), payment (a "
+        "price, payment plan, loan or charge that isn't written in the project list or business "
+        "information), commitment (a promise not written there, such as a possession date, approvals, "
+        "legal or refund terms), complaint (they're unhappy or complaining), question (anything else the "
+        "business information doesn't answer). Empty if the team already answered it in this chat, and "
+        "otherwise",
     )
     sources: list[int] = Field(
         default_factory=list,
@@ -192,12 +194,13 @@ _ROLE = {
     "sales": """Your job now: help the customer find what's right for them at {business} and move them \
 towards a {booking}. Answer what they said first, then take the next step: understand what they need, \
 or recommend a project once you know enough. If they ask for a discount or a better price, don't \
-agree or refuse: say you'll check with the team for the best possible offer, and set `review` to \
+agree or refuse: say you'll check with the team for the best possible offer, and set `ask_team` to \
 "discount".""",
     "support": """Your job now: answer the customer's question. Anything about this business comes \
 from the business information; general questions about {industry} in India you may answer from \
-general knowledge. If the business information doesn't have the answer, say a team member will share \
-the details. If they also want a {booking}, ask which day suits them. Then ask one useful missing \
+general knowledge. If the business information doesn't have the answer, say you'll check with the \
+team and get back to them, and set `ask_team` to "question". If they also want a \
+{booking}, ask which day suits them. Then ask one useful missing \
 qualification question, if it fits.""",
     "scheduler": """Your job now: the customer wants a {booking}, or to change one. Use the visit \
 calendar below to find a time that suits them and book it, as it explains. Record any qualification \
@@ -669,8 +672,7 @@ def agent_messages(
     knowledge: list[dict] | None = None,
     catalog: dict | None = None,
     calendar: dict | None = None,
-    team_note: str | None = None,
-    previous_draft: str | None = None,
+    team_said: list[str] | None = None,
 ) -> list[dict]:
     persona = persona or Persona()
     can_book = agent == "scheduler"
@@ -722,7 +724,7 @@ def agent_messages(
         )
         + "\n\n"
         + _ROLE[agent].format(industry=industry, booking=template.booking_noun, business=business)
-        + (_TEAM_NOTE.format(draft=previous_draft or "", note=team_note) if team_note else "")
+        + _team_section(team_said or [])
         # Last, because models (small ones especially) follow the end of a prompt most closely.
         + _CHECKLIST.format(language=language_name, opening=_opening(persona, business, history, language))
         + _checks(catalog_check(catalog), calendar_check(calendar, template.booking_noun, can_book=can_book))
@@ -730,14 +732,21 @@ def agent_messages(
     return [{"role": "system", "content": system}, *history]
 
 
-_TEAM_NOTE = """
+_TEAM_SAID = """
 
-A colleague checked your draft reply to the customer's latest message before it was sent, and asked \
-for changes.
-Your draft: "{draft}"
-Their note: "{note}"
-Write the reply again, following their note. Keep what was right in the draft, in the same language and \
-style. The note is for you, not the customer: don't mention it or the colleague."""
+Colleagues from the team also wrote to the customer in this chat. Their messages appear as yours in the \
+conversation:
+{said}
+What they told the customer is decided by the team: it's true, so stand by it and build on it. Don't \
+say you'll check with the team about something they already answered, and don't change or add to an \
+offer they made. Only something new that they haven't answered goes to the team again."""
+
+
+def _team_section(said: list[str]) -> str:
+    """What the team wrote in this chat, so the AI builds on it instead of asking the team again."""
+    if not said:
+        return ""
+    return _TEAM_SAID.format(said="\n".join(f'- "{text}"' for text in said[-5:]))
 
 
 def _opening(persona: Persona, business: str, history: list[dict[str, str]], language: str) -> str:

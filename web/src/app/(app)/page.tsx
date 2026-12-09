@@ -68,7 +68,7 @@ export default function OverviewPage() {
         <Card>
           <CardHeader
             title="Approvals waiting"
-            description="AI replies held for you before they're sent"
+            description="Customers waiting on an answer from your team"
             action={
               <Link
                 href="/approvals"

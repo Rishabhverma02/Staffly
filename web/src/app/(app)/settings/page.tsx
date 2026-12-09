@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CalendarConnection, type ConnectOutcome } from "@/components/settings/calendar-connection";
 import { PersonaForm } from "@/components/settings/persona-form";
-import { ReplyReviewForm } from "@/components/settings/reply-review-form";
 import { VisitHoursForm } from "@/components/settings/visit-hours-form";
 import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
 import { Badge } from "@/components/ui/badge";
@@ -53,13 +52,6 @@ async function AssistantSettings() {
   return <PersonaForm persona={tenant.persona} business={tenant.name} />;
 }
 
-async function ReplyReviewSettings() {
-  await connection();
-  const review = await loadOrError(() => api.getReplyReview());
-  if (review instanceof ApiError) return <ApiErrorNotice error={review} what="the reply review setting" />;
-  return <ReplyReviewForm mode={review.replyReview} />;
-}
-
 async function VisitHoursSettings() {
   await connection();
   const hours = await loadOrError(() => api.getVisitHours());
@@ -97,18 +89,6 @@ export default function SettingsPage({ searchParams }: { searchParams: SearchPar
           <CardBody>
             <Suspense fallback={<Skeleton className="h-48" />}>
               <AssistantSettings />
-            </Suspense>
-          </CardBody>
-        </Card>
-
-        <Card className="lg:col-span-2" id="reply-review">
-          <CardHeader
-            title="Reply review"
-            description="Which AI replies wait in Approvals before they reach the customer. You can send them as written, edit them, or ask the AI to rewrite."
-          />
-          <CardBody>
-            <Suspense fallback={<Skeleton className="h-40" />}>
-              <ReplyReviewSettings />
             </Suspense>
           </CardBody>
         </Card>

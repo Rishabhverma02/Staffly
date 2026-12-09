@@ -39,10 +39,7 @@ class ConversationState(TypedDict, total=False):
     interests: list[str]  # project names the customer showed interest in, saved to the lead
     known_interests: list[str]  # project names saved on the lead from earlier messages
     handoff_reason: str | None  # the AI wants a person to take over
-    review: (
-        str | None
-    )  # why the team should check the reply first: discount | payment | commitment | complaint
-    # The team's note when they asked for a rewrite of `previous_draft` (Approvals, CP8).
-    team_note: str | None
-    previous_draft: str | None
+    # A question only the team can answer (Approvals): discount | payment | commitment | complaint | question
+    ask_team: str | None
+    team_said: list[str]  # what the team wrote in this chat: decided, the AI builds on it
     usage: dict[str, Any] | None  # the node's LLM call: model, tokens, cost (for the trace)

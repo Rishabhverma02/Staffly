@@ -1,11 +1,12 @@
 // The test chat: you write as a customer and watch the AI answer, through the same pipeline a real
 // WhatsApp message takes. Server-rendered; the open chat is in the URL (?c=…).
 
-import { Activity, FlaskConical, ShieldCheck } from "lucide-react";
+import { Activity, FlaskConical, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { LanguageBadge, ScoreBadge, StageBadge } from "@/components/domain-badges";
 import { ConversationActions } from "@/components/inbox/conversation-actions";
 import { MessageItem } from "@/components/inbox/inbox-view";
+import { ReplyForm } from "@/components/inbox/reply-form";
 import { runStatusMeta } from "@/components/traces/trace-viewer";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -29,15 +30,15 @@ export function TestChatView({
   lead = null,
   lastRun,
   now,
-  held = null,
+  question = null,
 }: {
   chats: Conversation[];
   selected: ConversationDetail | null;
   lead?: Lead | null;
   lastRun: AgentRun | null;
   now: string;
-  /** The AI's reply in this chat waiting in Approvals, if any. */
-  held?: Approval | null;
+  /** This chat's question waiting for the team in Approvals, if any. */
+  question?: Approval | null;
 }) {
   const at = new Date(now);
   if (chats.length === 0 && !selected) {
@@ -103,12 +104,18 @@ export function TestChatView({
               {selected.messages.map((m) => (
                 <MessageItem key={m.id} message={m} customerSide="right" />
               ))}
-              {held && <HeldReply approval={held} />}
+              {question && <TeamQuestion approval={question} />}
               {selected.messages.length === 0 && (
                 <li className="text-center text-xs text-muted">Send a message, or pick one of the examples below.</li>
               )}
             </ol>
           </div>
+          {selected.status !== "ai_handling" && selected.status !== "closed" && (
+            <div className="bg-subtle/40">
+              <p className="px-3 pt-2 text-xs font-medium text-muted">Reply as the team</p>
+              <ReplyForm key={selected.id} conversationId={selected.id} label="Reply as the team" />
+            </div>
+          )}
           <TestChatComposer key={selected.id} conversationId={selected.id} aiPaused={selected.status !== "ai_handling"} />
         </div>
       ) : (
@@ -118,25 +125,22 @@ export function TestChatView({
       {/* What the AI did for the last message */}
       <aside aria-label="Last run" className="hidden min-h-0 overflow-y-auto border-l border-border p-5 xl:block">
         {lead && <Learned lead={lead} />}
-        <LastRun run={lastRun} held={held !== null && held.conversationId === selected?.id} />
+        <LastRun run={lastRun} />
       </aside>
     </Card>
   );
 }
 
-/** A reply the AI wrote but that waits for the team: the customer hasn't got it yet. */
-export function HeldReply({ approval }: { approval: Approval }) {
+/** The customer asked something only the team can answer: it waits in Approvals. */
+export function TeamQuestion({ approval }: { approval: Approval }) {
   return (
-    <li className="flex justify-start">
-      <div className="max-w-[80%] rounded-xl border border-dashed border-warning bg-warning-soft/40 px-3.5 py-2.5 text-sm">
-        <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-warning-text">
-          <ShieldCheck className="size-3.5" aria-hidden /> Waiting for approval: {approval.summary.toLowerCase()}
-        </p>
-        <p className="text-muted">{approval.draft}</p>
-        <Link href="/approvals" className="mt-1.5 inline-block text-xs text-accent hover:underline">
-          Review it in Approvals
+    <li className="flex justify-center">
+      <p className="flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-dashed border-warning bg-warning-soft/40 px-3 py-1 text-xs text-warning-text">
+        <UsersRound className="size-3.5" aria-hidden /> Asked the team: {approval.summary.toLowerCase()}.
+        <Link href="/approvals" className="text-accent hover:underline">
+          Answer it in Approvals
         </Link>
-      </div>
+      </p>
     </li>
   );
 }
@@ -170,7 +174,7 @@ export function Learned({ lead }: { lead: Lead }) {
   );
 }
 
-export function LastRun({ run, held = false }: { run: AgentRun | null; held?: boolean }) {
+export function LastRun({ run }: { run: AgentRun | null }) {
   if (!run) {
     return (
       <p className="text-sm text-muted">
@@ -178,8 +182,7 @@ export function LastRun({ run, held = false }: { run: AgentRun | null; held?: bo
       </p>
     );
   }
-  // A reply waiting in Approvals: the run went fine, but nothing reached the customer yet.
-  const status = held && run.status === "ok" ? { label: "Waiting for approval", tone: "warning" as const } : runStatusMeta[run.status];
+  const status = runStatusMeta[run.status];
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">

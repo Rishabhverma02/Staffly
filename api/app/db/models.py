@@ -70,8 +70,6 @@ class Tenant(TimestampMixin, Base):
     persona: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     # When visits can be booked: days, hours, slot length. Empty = the industry template's defaults.
     visit_hours: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
-    # Which AI replies wait for the team before they're sent: all | sensitive | off
-    reply_review: Mapped[str] = mapped_column(String(20), default="sensitive", server_default="sensitive")
 
 
 class User(TimestampMixin, Base):
@@ -154,10 +152,12 @@ class AgentRun(TimestampMixin, Base):
 
 
 class Approval(TimestampMixin, Base):
-    """An AI reply held for the team before it's sent (CP8), and what the team did with it.
+    """A customer's question only the team can answer (a discount, a price, a promise, a complaint,
+    something the documents don't say), and what the team did with it. The AI already told the customer
+    the team will get back to them.
 
-    The draft, what was finally sent and the team's note are kept as a pair: the corrections the AI
-    learns from later (CP11).
+    The question and the team's answer are kept together: what the AI learns from later (CP11). Rows
+    from the first version of CP8 were AI replies held before sending (decisions sent / edited / rewrite).
     """
 
     __tablename__ = "approvals"
@@ -168,22 +168,22 @@ class Approval(TimestampMixin, Base):
         ForeignKey("conversations.id", ondelete="CASCADE"), index=True
     )
     run_id: Mapped[UUID | None] = mapped_column(ForeignKey("agent_runs.id", ondelete="SET NULL"))
-    # Why it's held: discount | payment | commitment | complaint | every_reply
+    # What it's about: discount | payment | commitment | complaint | question
     kind: Mapped[str] = mapped_column(String(30))
-    requested_by: Mapped[str] = mapped_column(String(20))  # the agent that wrote the draft
+    requested_by: Mapped[str] = mapped_column(String(20))  # the agent that replied
     summary: Mapped[str] = mapped_column(Text)  # one line for the queue, e.g. "Asked for a discount"
     reason: Mapped[str] = mapped_column(Text)
-    draft: Mapped[str] = mapped_column(Text)  # the AI's reply, as written
-    # What happens if approved: {"visit": {...} | None, "citations": [...]}
-    proposed_action: Mapped[dict] = mapped_column(JSONB)
+    question: Mapped[str | None] = mapped_column(Text)  # the customer's message
+    draft: Mapped[str] = mapped_column(Text)  # what the AI replied (that the team will get back to them)
+    proposed_action: Mapped[dict] = mapped_column(JSONB)  # unused now; held replies kept their visit here
     risk: Mapped[str] = mapped_column(String(10))  # low | medium | high
     status: Mapped[str] = mapped_column(
         String(20), default="pending"
     )  # pending | approved | rejected | superseded
-    # What the team did: sent | edited | rewrite | taken_over | superseded
+    # What the team did: answered | taken_over | dismissed (earlier: sent | edited | rewrite | superseded)
     decision: Mapped[str | None] = mapped_column(String(20))
-    final_text: Mapped[str | None] = mapped_column(Text)  # what was sent, if anything
-    note: Mapped[str | None] = mapped_column(Text)  # the team's instruction for a rewrite
+    final_text: Mapped[str | None] = mapped_column(Text)  # the team's answer, if any
+    note: Mapped[str | None] = mapped_column(Text)  # earlier: the team's instruction for a rewrite
     sent_message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
     decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

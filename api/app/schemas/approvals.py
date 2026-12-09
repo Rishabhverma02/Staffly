@@ -4,16 +4,19 @@ from uuid import UUID
 
 from pydantic import Field
 
-from app.schemas.base import AgentName, APIModel
+from app.schemas.base import APIModel
 
-ApprovalKind = Literal["discount", "payment", "commitment", "complaint", "every_reply"]
+# every_reply and the decisions sent / edited / rewrite / superseded: from the first version of CP8, when
+# Approvals held AI replies before sending them. Only in the history now.
+ApprovalKind = Literal["discount", "payment", "commitment", "complaint", "question", "every_reply"]
 ApprovalStatus = Literal["pending", "approved", "rejected", "superseded"]
-ApprovalDecisionKind = Literal["sent", "edited", "rewrite", "taken_over", "superseded"]
-ReplyReview = Literal["all", "sensitive", "off"]
+ApprovalDecisionKind = Literal[
+    "answered", "taken_over", "dismissed", "sent", "edited", "rewrite", "superseded"
+]
 
 
 class ContextMessage(APIModel):
-    """A message of the chat, shown above a held draft."""
+    """A message of the chat, shown on the card."""
 
     role: Literal["customer", "agent", "human"]
     text: str
@@ -21,20 +24,17 @@ class ContextMessage(APIModel):
 
 
 class ApprovalOut(APIModel):
-    """An AI reply held for the team, and what they did with it."""
+    """A customer's question only the team can answer, and what the team did with it."""
 
     id: UUID
     kind: ApprovalKind
     risk: Literal["low", "medium", "high"]
     status: ApprovalStatus
     decision: ApprovalDecisionKind | None
-    summary: str
-    reason: str
-    requested_by: AgentName
-    draft: str  # the AI's reply, as written
-    final_text: str | None  # what was sent, if anything
-    note: str | None  # the team's note when they asked for a rewrite
-    visit: str | None  # what approving does to the customer's visit, e.g. "Book a visit Fri 11 Dec, 3:00 pm"
+    summary: str  # e.g. "Asked for a discount or an offer"
+    question: str | None  # the customer's message
+    draft: str  # what the AI replied: that the team will get back to them
+    final_text: str | None  # the team's answer, if any
     lead_id: UUID
     lead_name: str
     is_test: bool  # from the test chat
@@ -44,29 +44,11 @@ class ApprovalOut(APIModel):
     decided_at: datetime | None
 
 
-class ApproveBody(APIModel):
-    """Send the draft. With `text`, the team's edited version is sent instead."""
+class AnswerBody(APIModel):
+    """The team's answer: sent to the customer as a message from the team."""
 
-    text: str | None = Field(default=None, max_length=4096)
-
-
-class RewriteBody(APIModel):
-    """What the AI should change: it writes the reply again following this note."""
-
-    note: str = Field(min_length=1, max_length=1000)
-
-
-class RewriteResult(APIModel):
-    """The new draft, or None when the AI couldn't write one and the chat went to a person."""
-
-    approval: ApprovalOut | None
+    text: str = Field(min_length=1, max_length=4096)
 
 
 class PendingCount(APIModel):
     pending: int
-
-
-class ReplyReviewSettings(APIModel):
-    """Which AI replies wait in Approvals before they're sent."""
-
-    reply_review: ReplyReview

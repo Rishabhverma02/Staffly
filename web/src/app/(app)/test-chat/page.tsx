@@ -38,8 +38,8 @@ async function TestChat({ searchParams }: Pick<PageProps<"/test-chat">, "searchP
         ])
       : [null, null, []];
     const lead = selected ? await api.getLead(selected.leadId).catch(nullIfNotFound) : null;
-    const held = pending.find((a) => a.conversationId === selectedId) ?? null;
-    return { chats: chats.items, selected, lead, lastRun: runs?.items[0] ?? null, held };
+    const question = pending.find((a) => a.conversationId === selectedId) ?? null;
+    return { chats: chats.items, selected, lead, lastRun: runs?.items[0] ?? null, question };
   });
   if (loaded instanceof ApiError) return <ApiErrorNotice error={loaded} what="the test chat" />;
   return (
@@ -48,7 +48,7 @@ async function TestChat({ searchParams }: Pick<PageProps<"/test-chat">, "searchP
       selected={loaded.selected}
       lead={loaded.lead}
       lastRun={loaded.selected ? loaded.lastRun : null}
-      held={loaded.held}
+      question={loaded.question}
       now={new Date().toISOString()}
     />
   );

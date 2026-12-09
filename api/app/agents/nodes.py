@@ -379,8 +379,7 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
         knowledge=state.get("knowledge") or [],
         catalog=state.get("catalog"),
         calendar=calendar,
-        team_note=state.get("team_note"),
-        previous_draft=state.get("previous_draft"),
+        team_said=state.get("team_said"),
     )
     answer, usage = await models.main.structured(AgentReply, messages)
     used = _usage(usage)
@@ -440,7 +439,7 @@ async def _agent(agent: str, state: ConversationState, config: RunnableConfig) -
         "answers": answers,
         "score": answer.score,
         "handoff_reason": handoff,
-        "review": answer.review if reply else None,
+        "ask_team": answer.ask_team if reply else None,
         "visit": visit,
         "usage": used,
     }

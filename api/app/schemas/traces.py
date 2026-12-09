@@ -44,4 +44,4 @@ class TestChatReply(APIModel):
     reply: MessageOut | None
     trace: AgentRunOut
     conversation: ConversationDetail
-    approval: ApprovalOut | None = None  # the reply waiting for the team (Approvals), if it was held
+    approval: ApprovalOut | None = None  # the question this message put in Approvals, if any
