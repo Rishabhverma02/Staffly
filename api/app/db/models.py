@@ -128,6 +128,10 @@ class Message(TimestampMixin, Base):
     external_id: Mapped[str | None] = mapped_column(String(100), unique=True)  # WhatsApp wamid, for dedupe
     citations: Mapped[list | None] = mapped_column(JSONB)
     trace_id: Mapped[str | None] = mapped_column(String(100))
+    # Replies sent on WhatsApp: pending (in the outbox) | sent | delivered | read | failed. NULL: not sent
+    # anywhere (the dashboard only, e.g. a test chat or before WhatsApp is connected).
+    delivery_status: Mapped[str | None] = mapped_column(String(20))
+    delivery_error: Mapped[str | None] = mapped_column(Text)  # why it wasn't delivered
 
 
 class AgentRun(TimestampMixin, Base):

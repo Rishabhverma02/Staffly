@@ -1,10 +1,11 @@
-import { CircleCheck, Mail, MessageCircle, Hash, Sheet } from "lucide-react";
+import { CircleCheck, Mail, Hash, Sheet } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CalendarConnection, type ConnectOutcome } from "@/components/settings/calendar-connection";
 import { PersonaForm } from "@/components/settings/persona-form";
 import { VisitHoursForm } from "@/components/settings/visit-hours-form";
+import { WhatsAppConnection } from "@/components/settings/whatsapp-connection";
 import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,6 @@ import { formatInr } from "@/lib/utils";
 export const metadata: Metadata = { title: "Settings" };
 
 const integrations = [
-  { name: "WhatsApp Business", detail: "+91 20•••• 4100 · Cloud API", Icon: MessageCircle, connected: true },
   { name: "Gmail", detail: "sales@sharmarealty.example", Icon: Mail, connected: true },
   { name: "Google Sheets (CRM)", detail: "Not connected", Icon: Sheet, connected: false },
   { name: "Slack", detail: "Alerts to #leads", Icon: Hash, connected: false },
@@ -59,6 +59,13 @@ async function VisitHoursSettings() {
   return <VisitHoursForm hours={hours} booking={activeTemplate.bookingNoun} />;
 }
 
+async function WhatsAppSettings() {
+  await connection();
+  const settings = await loadOrError(() => api.getWhatsApp());
+  if (settings instanceof ApiError) return <ApiErrorNotice error={settings} what="the WhatsApp connection" />;
+  return <WhatsAppConnection settings={settings} />;
+}
+
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 async function CalendarSettings({ searchParams }: { searchParams: SearchParams }) {
@@ -89,6 +96,18 @@ export default function SettingsPage({ searchParams }: { searchParams: SearchPar
           <CardBody>
             <Suspense fallback={<Skeleton className="h-48" />}>
               <AssistantSettings />
+            </Suspense>
+          </CardBody>
+        </Card>
+
+        <Card className="lg:col-span-2" id="whatsapp">
+          <CardHeader
+            title="WhatsApp"
+            description="Connect your WhatsApp Business number (Meta's Cloud API): customers who message it chat with the AI."
+          />
+          <CardBody>
+            <Suspense fallback={<Skeleton className="h-40" />}>
+              <WhatsAppSettings />
             </Suspense>
           </CardBody>
         </Card>

@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 
+from app.channels import outbox
 from app.core.tenancy import TenantScope
 from app.db.models import Approval, Conversation, Lead, Message
 from app.schemas import (
@@ -184,7 +185,11 @@ async def add_message(
         )
     )
     convo.updated_at = now  # the conversation moves to the top of the inbox
+    if role in REPLY_ROLES and convo.channel == "whatsapp" and scope.tenant.whatsapp_phone_number_id:
+        message.delivery_status = "pending"  # sent by the worker once this is saved (channels/outbox.py)
     await scope.session.flush()
+    if message.delivery_status == "pending":
+        outbox.add(scope.session.sync_session, str(scope.tenant_id), str(message.id))
     if role in REPLY_ROLES:
         await _record_first_reply(scope, convo, now)
     return message

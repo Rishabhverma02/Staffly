@@ -19,6 +19,9 @@ class MessageOut(APIModel):
     text: str
     citations: list[dict] | None
     trace_id: str | None = None  # the agent run that wrote this reply (Traces page)
+    # On WhatsApp: pending | sent | delivered | read | failed (with why). None: not sent on a channel.
+    delivery_status: Literal["pending", "sent", "delivered", "read", "failed"] | None = None
+    delivery_error: str | None = None
     created_at: datetime
 
 

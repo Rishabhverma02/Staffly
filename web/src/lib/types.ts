@@ -70,8 +70,14 @@ export interface Message {
   text: string;
   citations: Citation[] | null;
   traceId: string | null; // the agent run that wrote this reply
+  /** On WhatsApp: pending (being sent), sent, delivered, read or failed. Absent: not sent on a channel. */
+  deliveryStatus?: DeliveryStatus | null;
+  /** Why it wasn't delivered. */
+  deliveryError?: string | null;
   createdAt: string;
 }
+
+export type DeliveryStatus = "pending" | "sent" | "delivered" | "read" | "failed";
 
 export interface LeadSummary {
   id: string;
@@ -354,6 +360,19 @@ export interface VisitHours {
 }
 
 /** The business's Google Calendar connection. */
+/** The business's WhatsApp connection, and what's still missing. */
+export interface WhatsAppSettings {
+  /** From Meta: WhatsApp → API Setup → Phone number ID. */
+  phoneNumberId: string | null;
+  /** WHATSAPP_ACCESS_TOKEN is in api/.env. */
+  accessTokenSet: boolean;
+  /** WHATSAPP_APP_SECRET is in api/.env: webhook calls are checked to come from Meta. */
+  appSecretSet: boolean;
+  /** Messages can come in and go out. */
+  connected: boolean;
+  webhookPath: string;
+}
+
 export interface CalendarStatus {
   configured: boolean; // the server has a Google OAuth client
   connected: boolean;

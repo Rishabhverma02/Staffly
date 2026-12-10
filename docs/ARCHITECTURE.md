@@ -67,8 +67,11 @@ Anything risky goes to a person for approval first.
 ## How one message flows
 
 1. **Receive.** Meta calls `POST /webhooks/whatsapp`. The API checks the `X-Hub-Signature-256`
-   header, stores the message (deduplicated on the WhatsApp message id), queues a job and returns `200` at once.
-   Meta retries slow webhooks, so no LLM work happens in the request.
+   header, finds the business by the number the message was sent to (`tenants.whatsapp_phone_number_id`),
+   the lead by the customer's number (a new lead the first time) and their open WhatsApp conversation,
+   stores the message (deduplicated on the WhatsApp message id; a retried delivery that was never
+   answered is queued again), queues a job and returns `200` at once. Meta retries slow webhooks, so no
+   LLM work happens in the request. Delivery updates (sent, delivered, read, failed) arrive the same way.
 2. **Load context.** The worker loads the tenant, its industry template, the lead's qualification
    answers and the lead's long-term memory summary.
 3. **Guardrails.** Prompt-injection check, then PII masking before any text reaches an LLM.
@@ -96,7 +99,11 @@ Anything risky goes to a person for approval first.
    a team reply from the chat answers it too. Nothing pauses. The agents get the team's latest
    messages in the prompt as decided facts, so they build on an offer instead of asking again. Each
    question is kept with the team's answer: what CP11 learns from.
-9. **Reply and record.** Send the reply on the same channel, update the CRM and memory summary,
+9. **Reply and record.** Every reply in a WhatsApp chat (the AI's, the team's, an answer from Approvals,
+   a visit notice) is marked `pending` by `add_message` and goes through an **outbox**: after the database
+   commit, a `send_whatsapp_message` task sends it with the Cloud API, so nothing is sent for a change
+   that was rolled back. Outside the 24-hour window it isn't sent and the message says why. Then update
+   the CRM and memory summary,
    and record the run's trace (each step with its time and cost) in the `agent_runs` table, shown on the
    dashboard's *Agent traces* page. Langfuse comes later for deeper LLM analysis.
 

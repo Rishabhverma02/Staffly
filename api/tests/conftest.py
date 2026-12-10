@@ -13,6 +13,9 @@ from uuid import uuid4
 # Tests that need a model pass a fake one (tests/fakes.py).
 os.environ["LLM_PROVIDER"] = "none"
 os.environ["EMBEDDING_PROVIDER"] = "none"
+# Tests never use the real WhatsApp keys from api/.env (tests that need one set it themselves)
+os.environ["WHATSAPP_APP_SECRET"] = ""
+os.environ["WHATSAPP_ACCESS_TOKEN"] = ""
 
 import pytest
 from alembic import command
@@ -44,6 +47,18 @@ def no_embedder(monkeypatch):
     from app.services import knowledge
 
     monkeypatch.setattr(knowledge, "get_embedder", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def queued(monkeypatch) -> dict[str, list[str]]:
+    """Nothing reaches Celery in tests: WhatsApp sends and agent runs that would be queued land here."""
+    from app.api.routes import webhooks
+    from app.channels import outbox
+
+    jobs: dict[str, list[str]] = {"send": [], "agents": []}
+    monkeypatch.setattr(outbox, "enqueue", lambda _tenant, message: jobs["send"].append(message))
+    monkeypatch.setattr(webhooks, "queue_for_agents", lambda _tenant, message: jobs["agents"].append(message))
+    return jobs
 
 
 @pytest.fixture(scope="session")

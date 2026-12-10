@@ -234,3 +234,19 @@ describe("approvals", () => {
     ]);
   });
 });
+
+describe("whatsapp", () => {
+  it("reads and sets the connection", async () => {
+    const { fetch, api } = client(json({}));
+    await api.getWhatsApp();
+    await api.setWhatsApp("106540352242922");
+    const calls = fetch.mock.calls.map((call) => {
+      const [url, init] = call as unknown as [string, RequestInit];
+      return [init.method, url, init.body];
+    });
+    expect(calls).toEqual([
+      ["GET", "http://api.test/v1/tenant/whatsapp", undefined],
+      ["PUT", "http://api.test/v1/tenant/whatsapp", JSON.stringify({ phoneNumberId: "106540352242922" })],
+    ]);
+  });
+});

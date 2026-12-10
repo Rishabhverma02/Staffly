@@ -55,8 +55,9 @@ class Settings(BaseSettings):
     # WhatsApp Cloud API
     whatsapp_verify_token: str = _PLACEHOLDER
     whatsapp_access_token: str = ""
-    whatsapp_phone_number_id: str = ""
     whatsapp_app_secret: str = ""
+    whatsapp_api_url: str = "https://graph.facebook.com"
+    whatsapp_api_version: str = "v23.0"
 
     # Google Calendar (optional): visits are copied to the business's calendar, and its busy times
     # block visit slots. An OAuth client from Google Cloud; see docs/GETTING_STARTED.md.

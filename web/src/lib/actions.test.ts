@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   updateBooking: vi.fn(),
   bookingAvailability: vi.fn(),
   updateVisitHours: vi.fn(),
+  setWhatsApp: vi.fn(),
   connectCalendar: vi.fn(),
   disconnectCalendar: vi.fn(),
   answerApproval: vi.fn(),
@@ -63,6 +64,7 @@ const {
   updateVisitHoursAction,
   connectCalendarAction,
   disconnectCalendarAction,
+  setWhatsAppAction,
 } = await import("./actions");
 
 function form(values: Record<string, string>) {
@@ -485,5 +487,20 @@ describe("approvals", () => {
     await expect(takeOverAction("a2")).rejects.toThrow("redirect:/test-chat?c=t1");
     api.takeOverApproval.mockRejectedValue(new ApiError(409, "This question was already dealt with"));
     expect(await takeOverAction("a1")).toEqual({ ok: false, error: "This question was already dealt with" });
+  });
+});
+
+describe("setWhatsAppAction", () => {
+  it("saves a Phone number ID, refuses a phone number, and disconnects when empty", async () => {
+    api.setWhatsApp.mockResolvedValue({});
+    expect(await setWhatsAppAction(null, form({ phoneNumberId: " 106540352242922 " }))).toEqual({ ok: true });
+    expect(api.setWhatsApp).toHaveBeenLastCalledWith("106540352242922");
+    expect(await setWhatsAppAction(null, form({ phoneNumberId: "+91 98765" }))).toEqual({
+      ok: false,
+      error: "The Phone number ID is a long number, for example 106540352242922.",
+    });
+    await setWhatsAppAction(null, form({ phoneNumberId: "" }));
+    expect(api.setWhatsApp).toHaveBeenLastCalledWith(null);
+    expect(api.setWhatsApp).toHaveBeenCalledTimes(2);
   });
 });

@@ -32,6 +32,7 @@ import type {
   Tenant,
   TestChatReply,
   VisitHours,
+  WhatsAppSettings,
 } from "./types";
 
 export const TENANT_HEADER = "X-Tenant-ID";
@@ -163,6 +164,9 @@ export function createApiClient({ baseUrl, tenantId, fetch: fetchImpl = fetch }:
     getCalendarStatus: () => request<CalendarStatus>("GET", "/v1/integrations/google"),
     connectCalendar: () => request<{ url: string }>("POST", "/v1/integrations/google/connect"),
     disconnectCalendar: () => request<void>("DELETE", "/v1/integrations/google"),
+    getWhatsApp: () => request<WhatsAppSettings>("GET", "/v1/tenant/whatsapp"),
+    setWhatsApp: (phoneNumberId: string | null) =>
+      request<WhatsAppSettings>("PUT", "/v1/tenant/whatsapp", { body: { phoneNumberId } }),
     getVisitHours: () => request<VisitHours>("GET", "/v1/tenant/visit-hours"),
     updateVisitHours: (body: Partial<VisitHours>) =>
       request<VisitHours>("PATCH", "/v1/tenant/visit-hours", { body }),

@@ -1,14 +1,14 @@
 // Server-rendered inbox: the URL holds the filter and the open conversation (?status=…&c=…), so links,
 // the back button and refreshes all work. Only the reply box and status buttons run in the browser.
 
-import { Activity, Bot, FileText, Hand, UserRound } from "lucide-react";
+import { Activity, Bot, CircleAlert, FileText, Hand, UserRound } from "lucide-react";
 import Link from "next/link";
 import { AgentBadge, ChannelBadge, LanguageBadge, ScoreBadge, StageBadge } from "@/components/domain-badges";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { clockTime, formatDuration, formatPhone, leadLabel, timeAgo } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
-import type { Conversation, ConversationDetail, ConversationStatus, Lead, Message } from "@/lib/types";
+import type { Conversation, ConversationDetail, ConversationStatus, DeliveryStatus, Lead, Message } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ConversationActions } from "./conversation-actions";
 import { ReplyForm } from "./reply-form";
@@ -164,6 +164,13 @@ export function InboxView({
   );
 }
 
+const deliveryLabel: Record<Exclude<DeliveryStatus, "failed">, string> = {
+  pending: "Sending…",
+  sent: "Sent ✓",
+  delivered: "Delivered ✓✓",
+  read: "Read ✓✓",
+};
+
 /**
  * One chat bubble. The inbox shows the business's side on the right; the test chat flips it, because
  * there you are the customer.
@@ -209,6 +216,11 @@ export function MessageItem({
           ))}
         </div>
       )}
+      {m.deliveryStatus === "failed" && (
+        <p role="note" className="mt-1 flex max-w-[85%] items-start gap-1 text-[11px] text-critical-text">
+          <CircleAlert className="mt-px size-3 shrink-0" aria-hidden /> {m.deliveryError ?? "Not delivered on WhatsApp."}
+        </p>
+      )}
       <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
         {m.agent ? (
           <AgentBadge agent={m.agent} />
@@ -219,6 +231,9 @@ export function MessageItem({
         ) : null}
         {m.role === "human" && <Badge>Team</Badge>}
         <time dateTime={m.createdAt}>{clockTime(m.createdAt)}</time>
+        {m.deliveryStatus && m.deliveryStatus !== "failed" && (
+          <span title="On WhatsApp">{deliveryLabel[m.deliveryStatus]}</span>
+        )}
         {m.traceId && (
           <Link href={`/traces?t=${m.traceId}`} className="inline-flex items-center gap-0.5 text-accent hover:underline">
             <Activity className="size-3" aria-hidden /> Trace

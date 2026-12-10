@@ -1,9 +1,11 @@
 from fastapi import APIRouter
 
+from app.core.config import get_settings
 from app.core.tenancy import CurrentTenant, TenantScopeDep
 from app.schemas import Persona, PersonaUpdate, TenantOut
 from app.schemas.bookings import VisitHoursSettings, VisitHoursUpdate
-from app.services import bookings
+from app.schemas.whatsapp import WhatsAppSettings, WhatsAppUpdate
+from app.services import bookings, whatsapp
 
 router = APIRouter()
 
@@ -39,3 +41,31 @@ async def update_visit_hours(body: VisitHoursUpdate, scope: TenantScopeDep) -> V
     settings = await bookings.update_visit_hours(scope, body)
     await scope.session.commit()
     return settings
+
+
+def _whatsapp(scope) -> WhatsAppSettings:
+    settings = get_settings()
+    number = scope.tenant.whatsapp_phone_number_id
+    return WhatsAppSettings(
+        phone_number_id=number,
+        access_token_set=bool(settings.whatsapp_access_token),
+        app_secret_set=bool(settings.whatsapp_app_secret),
+        connected=bool(number and settings.whatsapp_access_token),
+    )
+
+
+@router.get("/whatsapp", response_model=WhatsAppSettings, summary="The WhatsApp connection")
+async def whatsapp_settings(scope: TenantScopeDep) -> WhatsAppSettings:
+    return _whatsapp(scope)
+
+
+@router.put(
+    "/whatsapp",
+    response_model=WhatsAppSettings,
+    summary="Set the business's WhatsApp number (its Phone number ID from Meta)",
+    description="null disconnects: replies then stay in the dashboard. 409 if another business uses it.",
+)
+async def update_whatsapp(body: WhatsAppUpdate, scope: TenantScopeDep) -> WhatsAppSettings:
+    await whatsapp.set_phone_number_id(scope, body.phone_number_id)
+    await scope.session.commit()
+    return _whatsapp(scope)

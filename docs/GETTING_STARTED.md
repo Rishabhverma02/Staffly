@@ -4,7 +4,7 @@ How to set up Staffly on a new machine, run it day to day, test it, and fix comm
 The commands below are for **Windows PowerShell**. On macOS or Linux they are the same, except `copy`
 becomes `cp`.
 
-> **Current state (Phase 1, checkpoint 7):** Overview, Inbox, Leads, Visits, Projects, Knowledge base,
+> **Current state (Phase 1, checkpoint 9a):** Overview, Inbox, Leads, Visits, Projects, Knowledge base,
 > Test chat and Agent traces use the real API, and the AI replies with a real LLM (free Google Gemini by
 > default; see *Set up the AI* below). It answers from the documents in the knowledge base and shows which
 > one it used, recommends the business's own projects that fit each buyer (*How the AI sells*), and books
@@ -13,8 +13,9 @@ becomes `cp`.
 > Calendar, whose busy times are then never offered (checkpoint 7.5; *Connect Google Calendar* below).
 > Questions only the team can answer (discounts and offers, prices or promises not in the documents,
 > complaints, anything the documents don't cover) go to **Approvals**: the AI tells the customer the
-> team will get back to them, and the team answers there (checkpoint 8; *Approvals* below). Evals still
-> shows sample data.
+> team will get back to them, and the team answers there (checkpoint 8; *Approvals* below). Customers
+> can chat on **WhatsApp**: the AI answers there, and team messages go out too (checkpoint 9a; *Connect
+> WhatsApp* below). Evals still shows sample data.
 >
 > **After every `git pull`, run `uv run alembic upgrade head` in `api/`**: new checkpoints add tables.
 
@@ -112,10 +113,10 @@ npm run dev
 
 Ready when you see `Local: http://localhost:3000`. Pages reload when you save a file.
 
-### Step 4 (optional): background worker (terminal 3)
+### Step 4: background worker (terminal 3, needed for WhatsApp)
 
-The worker answers messages that arrive from channels (WhatsApp, from checkpoint 9) and will process
-documents. The test chat doesn't need it: it answers straight away. You can start it with:
+The worker answers WhatsApp messages and sends every reply on WhatsApp. The test chat doesn't need it:
+it answers straight away. Start it with:
 
 ```powershell
 cd d:\rishi\Staffly\api
@@ -195,6 +196,9 @@ This header only works in development; production refuses it.
 | `GET /v1/integrations/google` | the Google Calendar connection: `configured`, `connected`, `account`, `lastError`, `lastSyncedAt` |
 | `POST /v1/integrations/google/connect` | the Google sign-in address to send the owner to (`503` until `GOOGLE_CLIENT_ID` is set) |
 | `DELETE /v1/integrations/google` | disconnect; visits stay in Staffly and in the calendar |
+| `GET`/`PUT /v1/tenant/whatsapp` | the WhatsApp connection: `phoneNumberId`, `accessTokenSet`, `appSecretSet`, `connected`; PUT `{"phoneNumberId": "1065..."}` (or `null` to disconnect) |
+| `GET /webhooks/whatsapp` | Meta's verification handshake (`hub.verify_token` must match `WHATSAPP_VERIFY_TOKEN`) |
+| `POST /webhooks/whatsapp` | Meta delivers customers' messages and delivery updates here (signed with `WHATSAPP_APP_SECRET`) |
 | `GET /v1/approvals?shown=pending\|decided` | questions waiting for the team (newest first), or decided ones: what it's about, the customer's question, what the AI told them, the chat so far, the team's answer |
 | `GET /v1/approvals/count` | how many are waiting: `{"pending": 1}` |
 | `POST /v1/approvals/{id}/answer` | `{"text": "10% off for the first 10 buyers"}`: sent to the customer from the team; the AI builds on it |
@@ -244,6 +248,9 @@ data from the API (the backend must be running); Evals still shows sample data. 
   answer; click a row to open its chat.
 - **Settings → Visit hours:** the days and times visits can happen, how long each one takes, how many
   at the same time, and how far ahead customers can book. The AI only offers free times inside them.
+- **Settings → WhatsApp:** connect the business's number (see *Connect WhatsApp*). Then message
+  it from your phone: the chat appears in the inbox and the AI answers on WhatsApp; each reply shows
+  *Sent ✓*, *Delivered ✓✓* or *Read ✓✓*, or why it wasn't sent.
 - **Settings → Google Calendar:** connect the team's calendar (see *Connect Google Calendar*). Then
   book a visit in a test chat and it appears in Google Calendar; put a meeting in Google Calendar and
   the AI stops offering that time (within a minute).
@@ -334,7 +341,7 @@ hold secrets and are ignored by git.
 | `JWT_SECRET` | login tokens | Phase 3; use a long random value in production |
 | `LLM_*` | AI replies (see *Set up the AI* below) | now; without a model the AI doesn't reply and chats go to a person |
 | `EMBEDDING_*` | searching the knowledge base by meaning (see *Knowledge base search* below) | now; without a model it searches by keywords only |
-| `WHATSAPP_*` | receiving and sending WhatsApp messages | Phase 1 (from your Meta developer app) |
+| `WHATSAPP_*` | receiving and sending WhatsApp messages | Only for WhatsApp (see *Connect WhatsApp*) |
 | `LANGFUSE_*` | agent traces | Phase 4 |
 
 **Frontend variables (`web/.env.local`):**
@@ -437,6 +444,56 @@ and a reply that says "booked" must really book. If not, the AI writes
 the reply again; if it still can't, nothing is sent and the chat goes to a person (*Couldn't book the
 visit: …*). When the team moves or cancels a visit on the Visits page, the AI writes the message to the
 customer; if it can't, a note in the chat asks the team to tell them.
+
+### Connect WhatsApp (free to try)
+
+Customers message your WhatsApp Business number; the AI answers there, and the team's messages and
+answers from Approvals go out on WhatsApp too. Staffly uses Meta's **WhatsApp Cloud API**. Meta gives
+every developer app a free **test number** that can message up to 5 phone numbers you add, which is
+enough to try everything.
+
+1. **Create the Meta app.** Go to [developers.facebook.com](https://developers.facebook.com) → *My
+   Apps* → *Create app*, choose the use case *Connect with customers through WhatsApp*, and follow the
+   steps (it asks for a Meta Business portfolio; create one if you have none).
+2. **Get the number and a token.** In the app, open *WhatsApp → API Setup*. It shows a test number, its
+   **Phone number ID** and a *temporary access token* (valid 24 hours). Under *To*, add your own
+   phone number and enter the code WhatsApp sends you.
+3. **Fill in `api/.env`:**
+
+   ```
+   WHATSAPP_ACCESS_TOKEN=<the access token>
+   WHATSAPP_APP_SECRET=<App settings → Basic → App secret>
+   WHATSAPP_VERIFY_TOKEN=<any long random text you choose>
+   ```
+
+   Restart the API. The temporary token stops working after 24 hours: for a lasting one, open
+   *business.facebook.com → Settings → Users → System users*, add a system user, assign it the app,
+   and generate a token with the `whatsapp_business_messaging` and `whatsapp_business_management`
+   permissions.
+4. **Give Meta a public address for your API.** Meta can't reach `localhost`. A free tunnel works
+   without an account: `winget install Cloudflare.cloudflared`, then in a new terminal
+   `cloudflared tunnel --url http://localhost:8000`. It prints an address like
+   `https://some-words.trycloudflare.com` (a new one each time you start it).
+5. **Point the webhook at Staffly.** In the Meta app, *WhatsApp → Configuration → Webhook → Edit*:
+   *Callback URL* `https://<that address>/webhooks/whatsapp`, *Verify token* the same text as
+   `WHATSAPP_VERIFY_TOKEN`, then *Verify and save*. Under *Webhook fields*, subscribe to **messages**.
+6. **Connect the number in Staffly.** *Settings → WhatsApp*: paste the **Phone number ID** (the long
+   number from step 2, not the phone number) and *Save*. It shows *Connected*.
+7. **Start the worker** (section 2, step 4): it runs the AI for WhatsApp messages and sends replies.
+8. **Try it.** From your phone, message the test number "Hi, 2BHK chahiye Pune mein". The chat
+   appears in the inbox with a new lead, the AI answers on your phone within a few seconds, and under
+   each reply the inbox shows *Sent ✓*, *Delivered ✓✓* or *Read ✓✓*.
+
+Good to know:
+
+- **The 24-hour window.** WhatsApp lets a business send free text only within 24 hours of the
+  customer's last message. The AI always answers inside it. A team message written later isn't sent:
+  the inbox shows why under it, and it can go out once the customer writes again. (Messages that open
+  a chat after 24 hours need templates approved by Meta; they come with follow-ups in Phase 2.)
+- **Test chats never go to WhatsApp.** Only chats that came in on WhatsApp do.
+- Without the worker running, WhatsApp messages wait in the queue and are answered once it starts.
+- *Disconnect* in Settings stops both directions: new messages aren't received, and replies stay in
+  the dashboard.
 
 ### Connect Google Calendar (optional, free)
 
@@ -585,6 +642,12 @@ every `pytest` run, so they never touch your development data. Postgres must be 
 | Changes to `api/.env` or `web/.env.local` have no effect | Restart that app (Ctrl + C, then start it again). Check you edited the real file, not the `.env.example`. |
 
 ---
+| *Verify and save* fails in Meta's webhook settings | The tunnel must be running and the API up. The verify token in Meta must equal `WHATSAPP_VERIFY_TOKEN` exactly; restart the API after changing `.env`. |
+| A WhatsApp message doesn't reach the inbox | *Settings → WhatsApp* must show the Phone number ID of the number you messaged; the webhook must be subscribed to **messages**; the tunnel address changes each time cloudflared starts (update it in Meta). |
+| The chat appears but the AI doesn't answer on WhatsApp | Start the worker (section 2, step 4). |
+| A reply says *Not sent: ... (131030)* | With Meta's test number you can only message numbers added under *To* in *API Setup*. |
+| A reply says *Not sent: ... (190)* or *Session has expired* | The temporary access token expired after 24 hours: paste a new one (or a system user token) into `WHATSAPP_ACCESS_TOKEN` and restart the API and the worker. |
+| A team reply says *Not sent: WhatsApp only allows replies within 24 hours…* | Expected: the customer last wrote more than a day ago. It can go out once they write again. |
 
 ## Where to go next
 

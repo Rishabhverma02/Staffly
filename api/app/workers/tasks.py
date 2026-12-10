@@ -42,11 +42,39 @@ async def _process_with_new_session(tenant_id: str, message_id: str) -> None:
 
 @celery_app.task(bind=True, max_retries=3, default_retry_delay=5)
 def handle_inbound_message(self, tenant_id: str, message_id: str) -> None:
-    """Run the agent graph for one stored inbound message (queued by channel webhooks, CP9)."""
+    """Run the agent graph for one stored inbound message (queued by the WhatsApp webhook)."""
     try:
         asyncio.run(_process_with_new_session(tenant_id, message_id))
     except Exception as error:  # a database blip: retry; agent failures are handled inside the pipeline
         raise self.retry(exc=error) from error
+
+
+async def _send(tenant_id: str, message_id: str, give_up_reason: str | None) -> None:
+    from app.db.session import SessionLocal, engine
+    from app.services import whatsapp
+
+    try:
+        async with SessionLocal() as session:
+            if give_up_reason:
+                await whatsapp.give_up(session, tenant_id, message_id, give_up_reason)
+            else:
+                await whatsapp.send_message(session, tenant_id, message_id)
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(bind=True, max_retries=4, default_retry_delay=10)
+def send_whatsapp_message(self, tenant_id: str, message_id: str) -> None:
+    """Send one reply from the outbox (channels/outbox.py) on WhatsApp."""
+    from app.channels.whatsapp import WhatsAppError
+
+    try:
+        asyncio.run(_send(tenant_id, message_id, None))
+    except WhatsAppError as error:  # network, rate limit or Meta's side: try again a little later
+        if self.request.retries >= self.max_retries:
+            asyncio.run(_send(tenant_id, message_id, error.message))
+            return
+        raise self.retry(exc=error, countdown=10 * 2**self.request.retries) from error
 
 
 @celery_app.task

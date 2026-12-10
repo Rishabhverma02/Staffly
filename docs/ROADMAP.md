@@ -13,7 +13,7 @@ What's built, what's next, and why. Phase 1 is built in small checkpoints (CP), 
 | CP7 | Site-visit booking with a built-in calendar | Done |
 | CP7.5 | Google Calendar sync | Done |
 | CP8 | **Approvals**, and saving the team's corrections | Done |
-| CP9 | **WhatsApp** (Cloud API), plus a running summary for long chats and returning customers | Next |
+| CP9 | **WhatsApp** (Cloud API), plus a running summary for long chats and returning customers | 9a done, 9b next |
 | CP10 | **Evals**: replay test conversations before any change goes live | |
 | CP11 | **Learning** from conversations, approved by the team | |
 
@@ -28,9 +28,12 @@ What's built, what's next, and why. Phase 1 is built in small checkpoints (CP), 
 
 ### CP9 WhatsApp
 
-- Direct integration with the WhatsApp Cloud API (webhook in, messages out, templates, 24-hour window).
+- **9a (done):** direct integration with the WhatsApp Cloud API: webhook in (new leads and chats from
+  the first message), every reply out through an outbox, delivery ticks, the 24-hour window, and
+  *Settings → WhatsApp*. Templates (for messages after 24 hours) come with follow-ups in Phase 2.
+- **9b:** the running summary below.
 - **Memory for long chats:** the agents see the last 20 messages plus the facts saved on the lead
-  (qualification, interests, visits). CP9 adds a short running summary of older messages, so long chats
+  (qualification, interests, visits). CP9b adds a short running summary of older messages, so long chats
   and customers who come back later keep the full picture.
 
 ### CP10 Evals

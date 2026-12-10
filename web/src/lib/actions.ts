@@ -219,6 +219,17 @@ export async function updateVisitHoursAction(hours: VisitHours): Promise<ActionR
   return run(() => api.updateVisitHours(hours));
 }
 
+// ---- WhatsApp -----------------------------------------------------------------------------------
+
+/** Save the business's WhatsApp Phone number ID (digits, from Meta); empty disconnects. */
+export async function setWhatsAppAction(_previous: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const value = (text(form, "phoneNumberId") ?? "").replace(/\s/g, "");
+  if (value && !/^\d{5,30}$/.test(value)) {
+    return { ok: false, error: "The Phone number ID is a long number, for example 106540352242922." };
+  }
+  return run(() => api.setWhatsApp(value || null));
+}
+
 // ---- Google Calendar -----------------------------------------------------------------------------
 
 /** Send the owner to Google's sign-in. Google sends them back to Settings with the outcome. */
