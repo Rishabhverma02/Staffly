@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Leads" };
 
 const PAGE_SIZE = 100;
 
-export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
+export default function LeadsPage({ searchParams }: PageProps<"/dashboard/leads">) {
   return (
     <>
       <PageHeader
@@ -28,7 +28,7 @@ export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
   );
 }
 
-async function Leads({ searchParams }: Pick<PageProps<"/leads">, "searchParams">) {
+async function Leads({ searchParams }: Pick<PageProps<"/dashboard/leads">, "searchParams">) {
   const { q } = await searchParams;
   const query = typeof q === "string" && q.trim() ? q.trim().slice(0, 100) : undefined;
   await connection(); // fresh data and a fresh "now" on every request

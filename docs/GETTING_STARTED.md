@@ -25,7 +25,7 @@ becomes `cp`.
 
 | Part | Folder | Runs with | Address |
 |---|---|---|---|
-| Dashboard | `web/` | Node.js (`npm run dev`) | http://localhost:3000 |
+| Website and dashboard | `web/` | Node.js (`npm run dev`) | website http://localhost:3000, dashboard http://localhost:3000/dashboard |
 | API | `api/` | Python via uv (`uvicorn`) | http://localhost:8000 (docs at `/docs`) |
 | Background worker | `api/` | Python via uv (`celery`) | none |
 | Database (Postgres + pgvector) | `docker-compose.yml` | Docker | `localhost:5432` |
@@ -111,7 +111,9 @@ cd d:\rishi\Staffly\web
 npm run dev
 ```
 
-Ready when you see `Local: http://localhost:3000`. Pages reload when you save a file.
+Ready when you see `Local: http://localhost:3000`. That address is the public website (home, Privacy
+Policy, Terms, Data deletion, Contact); its **Dashboard** button opens the dashboard at
+http://localhost:3000/dashboard. Pages reload when you save a file.
 
 ### Step 4: background worker (terminal 3, needed for WhatsApp)
 
@@ -213,7 +215,7 @@ phone, `422` invalid input.
 
 ### Frontend
 
-Open **http://localhost:3000**. Overview, Inbox, Leads, Knowledge base, Test chat and Agent traces show real
+Open **http://localhost:3000/dashboard** (or http://localhost:3000 and click **Dashboard**). Overview, Inbox, Leads, Knowledge base, Test chat and Agent traces show real
 data from the API (the backend must be running); Evals still shows sample data. Try:
 
 - **Overview:** the numbers, chart and funnel come from your leads; hover the chart for each day's number

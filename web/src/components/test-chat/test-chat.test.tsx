@@ -48,8 +48,8 @@ describe("TestChatView", () => {
     const messages = within(screen.getByRole("list", { name: "Messages" })).getAllByRole("listitem");
     expect(messages[0]).toHaveClass("items-end"); // the customer: you
     expect(messages[1]).toHaveClass("items-start"); // the AI
-    expect(within(messages[1]).getByRole("link", { name: "Trace" })).toHaveAttribute("href", `/traces?t=${run.id}`);
-    expect(screen.getByRole("link", { name: /Open the full trace/ })).toHaveAttribute("href", `/traces?t=${run.id}`);
+    expect(within(messages[1]).getByRole("link", { name: "Trace" })).toHaveAttribute("href", `/dashboard/traces?t=${run.id}`);
+    expect(screen.getByRole("link", { name: /Open the full trace/ })).toHaveAttribute("href", `/dashboard/traces?t=${run.id}`);
     expect(screen.getByRole("link", { name: /Test chat 1/ })).toHaveAttribute("aria-current", "true");
   });
 

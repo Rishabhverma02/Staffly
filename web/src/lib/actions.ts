@@ -276,7 +276,7 @@ export async function takeOverAction(approvalId: string): Promise<ActionResult> 
     if (error instanceof ApiError) return { ok: false, error: error.message };
     throw error;
   }
-  const page = approval.isTest ? "/test-chat" : "/inbox";
+  const page = approval.isTest ? "/dashboard/test-chat" : "/dashboard/inbox";
   redirect(`${page}?c=${encodeURIComponent(approval.conversationId)}`);
 }
 
@@ -291,7 +291,7 @@ export async function startTestChatAction(): Promise<ActionResult> {
     if (error instanceof ApiError) return { ok: false, error: error.message };
     throw error;
   }
-  redirect(`/test-chat?c=${encodeURIComponent(id)}`); // outside the try: redirect works by throwing
+  redirect(`/dashboard/test-chat?c=${encodeURIComponent(id)}`); // outside the try: redirect works by throwing
 }
 
 export async function sendTestMessageAction(
@@ -311,5 +311,5 @@ export async function deleteTestChatAction(conversationId: string): Promise<Acti
     if (error instanceof ApiError) return { ok: false, error: error.message };
     throw error;
   }
-  redirect("/test-chat");
+  redirect("/dashboard/test-chat");
 }

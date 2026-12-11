@@ -51,7 +51,7 @@ describe("ApprovalQueue", () => {
     expect(box).toHaveValue("");
     expect(box).toHaveAttribute("placeholder", expect.stringMatching(/10% off/));
     expect(screen.getByRole("button", { name: "Send answer" })).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Rohan Mehta" })).toHaveAttribute("href", "/inbox?c=c1");
+    expect(screen.getByRole("link", { name: "Rohan Mehta" })).toHaveAttribute("href", "/dashboard/inbox?c=c1");
   });
 
   it("sends the team's answer with the button or Enter", async () => {
@@ -95,7 +95,7 @@ describe("ApprovalQueue", () => {
     expect(screen.getByText("Answered")).toBeInTheDocument();
     expect(screen.getByText("Kuch discount milega?")).toBeInTheDocument();
     expect(screen.getByText("10% off for the first 10 buyers")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Rohan Mehta" })).toHaveAttribute("href", "/inbox?c=c1");
+    expect(screen.getByRole("link", { name: "Rohan Mehta" })).toHaveAttribute("href", "/dashboard/inbox?c=c1");
   });
 });
 
@@ -107,6 +107,6 @@ describe("TeamQuestion", () => {
       </ol>,
     );
     expect(screen.getByText(/Asked the team: asked for a discount or an offer/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Answer it in Approvals" })).toHaveAttribute("href", "/approvals");
+    expect(screen.getByRole("link", { name: "Answer it in Approvals" })).toHaveAttribute("href", "/dashboard/approvals");
   });
 });

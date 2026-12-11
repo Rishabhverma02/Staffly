@@ -90,7 +90,7 @@ function VisitRow({ visit, now }: { visit: Booking; now: string }) {
         <div className="flex flex-wrap items-center gap-1">
           {visit.conversationId && (
             <Link
-              href={`/inbox?c=${visit.conversationId}`}
+              href={`/dashboard/inbox?c=${visit.conversationId}`}
               aria-label={`Open the chat with ${visit.leadName ?? "the customer"}`}
               className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-subtle"
             >

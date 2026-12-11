@@ -22,7 +22,7 @@ export function Sidebar({ badges = {} }: { badges?: Record<string, React.ReactNo
 
       <nav aria-label="Main" className="flex-1 space-y-0.5 px-3 py-2">
         {navItems.map(({ href, label, Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const active = href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
           return (
             <Link
               key={href}
@@ -69,7 +69,7 @@ export function MobileNav() {
   return (
     <nav aria-label="Main" className="flex gap-1 overflow-x-auto border-b border-border bg-surface px-3 py-2 md:hidden">
       {navItems.map(({ href, label }) => {
-        const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+        const active = href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
         return (
           <Link
             key={href}

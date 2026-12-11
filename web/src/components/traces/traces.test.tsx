@@ -23,7 +23,7 @@ describe("TraceViewer", () => {
   it("points to the test chat when there are no runs yet", () => {
     render(<TraceViewer runs={[]} selected={null} now={NOW} />);
     expect(screen.getByText(/No agent runs yet/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "test chat" })).toHaveAttribute("href", "/test-chat");
+    expect(screen.getByRole("link", { name: "test chat" })).toHaveAttribute("href", "/dashboard/test-chat");
   });
 
   it("lists runs as links and marks the selected one", () => {
@@ -33,7 +33,7 @@ describe("TraceViewer", () => {
 
     const list = screen.getByRole("list", { name: "Agent runs" });
     const links = within(list).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual([`/traces?t=${a.id}`, `/traces?t=${b.id}`]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([`/dashboard/traces?t=${a.id}`, `/dashboard/traces?t=${b.id}`]);
     expect(links[1]).toHaveAttribute("aria-current", "true");
     expect(links[0]).not.toHaveAttribute("aria-current");
     expect(within(links[0]).getByText("3m ago · 40ms · pricing")).toBeInTheDocument();

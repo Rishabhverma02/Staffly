@@ -71,7 +71,7 @@ export default function OverviewPage() {
             description="Customers waiting on an answer from your team"
             action={
               <Link
-                href="/approvals"
+                href="/dashboard/approvals"
                 className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
               >
                 All approvals <ArrowRight className="size-3" />
@@ -89,7 +89,7 @@ export default function OverviewPage() {
             description="What the AI did most recently"
             action={
               <Link
-                href="/traces"
+                href="/dashboard/traces"
                 className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
               >
                 Traces <ArrowRight className="size-3" />

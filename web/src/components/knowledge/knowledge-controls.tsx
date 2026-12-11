@@ -125,7 +125,7 @@ function UploadDone({ found }: { found: string[] }) {
   return (
     <>
       Added. Found {found.length === 1 ? "a project" : `${found.length} projects`} in it: {found.join(", ")}.{" "}
-      <Link href="/projects" className="font-medium text-accent hover:underline">
+      <Link href="/dashboard/projects" className="font-medium text-accent hover:underline">
         Check the details
       </Link>{" "}
       before the AI suggests {found.length === 1 ? "it" : "them"}.

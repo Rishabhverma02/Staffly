@@ -52,7 +52,8 @@ async def google_callback(
         except Invalid as problem:  # raised before anything is saved
             outcome = {"calendar": "error", "reason": problem.detail}
     return RedirectResponse(
-        f"{get_settings().web_url}/settings?{urlencode(outcome)}#calendar", status.HTTP_303_SEE_OTHER
+        f"{get_settings().web_url}/dashboard/settings?{urlencode(outcome)}#calendar",
+        status.HTTP_303_SEE_OTHER,
     )
 
 

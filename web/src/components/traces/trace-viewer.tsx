@@ -40,7 +40,7 @@ export function TraceViewer({ runs, selected, now }: { runs: AgentRun[]; selecte
     return (
       <Card className="p-10 text-center text-sm text-muted">
         No agent runs yet. Send a message in the{" "}
-        <Link href="/test-chat" className="text-accent hover:underline">
+        <Link href="/dashboard/test-chat" className="text-accent hover:underline">
           test chat
         </Link>{" "}
         to see one.
@@ -57,7 +57,7 @@ export function TraceViewer({ runs, selected, now }: { runs: AgentRun[]; selecte
             return (
               <li key={r.id}>
                 <Link
-                  href={`/traces?t=${r.id}`}
+                  href={`/dashboard/traces?t=${r.id}`}
                   aria-current={r.id === selected?.id ? "true" : undefined}
                   className={cn("block px-4 py-3", r.id === selected?.id ? "bg-subtle" : "hover:bg-subtle/60")}
                 >

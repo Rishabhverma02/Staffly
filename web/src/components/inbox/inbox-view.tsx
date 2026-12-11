@@ -26,7 +26,7 @@ export function inboxHref(filter: ConversationStatus | "all", conversationId?: s
   if (filter !== "all") params.set("status", filter);
   if (conversationId) params.set("c", conversationId);
   const query = params.toString();
-  return query ? `/inbox?${query}` : "/inbox";
+  return query ? `/dashboard/inbox?${query}` : "/dashboard/inbox";
 }
 
 /** What the list shows under the name: the last message, with who sent it if it wasn't the customer. */
@@ -235,7 +235,7 @@ export function MessageItem({
           <span title="On WhatsApp">{deliveryLabel[m.deliveryStatus]}</span>
         )}
         {m.traceId && (
-          <Link href={`/traces?t=${m.traceId}`} className="inline-flex items-center gap-0.5 text-accent hover:underline">
+          <Link href={`/dashboard/traces?t=${m.traceId}`} className="inline-flex items-center gap-0.5 text-accent hover:underline">
             <Activity className="size-3" aria-hidden /> Trace
           </Link>
         )}

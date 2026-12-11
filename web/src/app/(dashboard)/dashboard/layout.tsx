@@ -8,7 +8,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <Sidebar
         badges={{
-          "/approvals": (
+          "/dashboard/approvals": (
             <Suspense fallback={null}>
               <PendingBadge />
             </Suspense>

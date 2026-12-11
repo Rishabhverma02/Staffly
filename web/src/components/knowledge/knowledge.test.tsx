@@ -79,7 +79,7 @@ describe("UploadForm", () => {
     await userEvent.click(screen.getByRole("button", { name: /Upload/ }));
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent("Found 2 projects in it: Green Meadows, Marina Bay.");
-    expect(within(status).getByRole("link", { name: "Check the details" })).toHaveAttribute("href", "/projects");
+    expect(within(status).getByRole("link", { name: "Check the details" })).toHaveAttribute("href", "/dashboard/projects");
   });
 
   it("stops a file over 10 MB before uploading", async () => {

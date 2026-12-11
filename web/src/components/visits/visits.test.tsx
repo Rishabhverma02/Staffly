@@ -50,7 +50,7 @@ describe("VisitsView", () => {
     const row = within(day).getByRole("listitem", { name: "11:00 am Rohan Mehta" });
     expect(within(row).getByText(/Green Meadows/)).toBeInTheDocument();
     expect(within(row).getByText(/booked by the AI/)).toBeInTheDocument();
-    expect(within(row).getByRole("link", { name: /Open the chat/ })).toHaveAttribute("href", "/inbox?c=c1");
+    expect(within(row).getByRole("link", { name: /Open the chat/ })).toHaveAttribute("href", "/dashboard/inbox?c=c1");
     expect(within(row).queryByRole("button", { name: /Done/ })).not.toBeInTheDocument(); // not started yet
   });
 

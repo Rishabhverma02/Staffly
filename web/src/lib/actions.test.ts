@@ -193,7 +193,7 @@ describe("test chat actions", () => {
   it("starts a test chat and opens it", async () => {
     api.startTestChat.mockResolvedValue({ id: "c 9" });
     await expect(startTestChatAction()).rejects.toThrow(
-      "redirect:/test-chat?c=c%209",
+      "redirect:/dashboard/test-chat?c=c%209",
     );
   });
 
@@ -222,7 +222,7 @@ describe("test chat actions", () => {
   it("deletes a test chat and goes back to the list", async () => {
     api.deleteTestChat.mockResolvedValue(undefined);
     await expect(deleteTestChatAction("c1")).rejects.toThrow(
-      "redirect:/test-chat",
+      "redirect:/dashboard/test-chat",
     );
     expect(api.deleteTestChat).toHaveBeenCalledWith("c1");
 
@@ -482,9 +482,9 @@ describe("approvals", () => {
 
   it("takes over and opens the chat", async () => {
     api.takeOverApproval.mockResolvedValue({ id: "a1", conversationId: "c 1", isTest: false });
-    await expect(takeOverAction("a1")).rejects.toThrow("redirect:/inbox?c=c%201");
+    await expect(takeOverAction("a1")).rejects.toThrow("redirect:/dashboard/inbox?c=c%201");
     api.takeOverApproval.mockResolvedValue({ id: "a2", conversationId: "t1", isTest: true });
-    await expect(takeOverAction("a2")).rejects.toThrow("redirect:/test-chat?c=t1");
+    await expect(takeOverAction("a2")).rejects.toThrow("redirect:/dashboard/test-chat?c=t1");
     api.takeOverApproval.mockRejectedValue(new ApiError(409, "This question was already dealt with"));
     expect(await takeOverAction("a1")).toEqual({ ok: false, error: "This question was already dealt with" });
   });

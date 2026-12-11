@@ -69,7 +69,7 @@ export function TestChatView({
           {chats.map((c, i) => (
             <li key={c.id}>
               <Link
-                href={`/test-chat?c=${c.id}`}
+                href={`/dashboard/test-chat?c=${c.id}`}
                 aria-current={c.id === selected?.id ? "true" : undefined}
                 className={cn(
                   "block border-b border-border px-4 py-3",
@@ -137,7 +137,7 @@ export function TeamQuestion({ approval }: { approval: Approval }) {
     <li className="flex justify-center">
       <p className="flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-dashed border-warning bg-warning-soft/40 px-3 py-1 text-xs text-warning-text">
         <UsersRound className="size-3.5" aria-hidden /> Asked the team: {approval.summary.toLowerCase()}.
-        <Link href="/approvals" className="text-accent hover:underline">
+        <Link href="/dashboard/approvals" className="text-accent hover:underline">
           Answer it in Approvals
         </Link>
       </p>
@@ -224,7 +224,7 @@ export function LastRun({ run }: { run: AgentRun | null }) {
           {run.error}
         </p>
       )}
-      <Link href={`/traces?t=${run.id}`} className="inline-flex items-center gap-1 text-sm text-accent hover:underline">
+      <Link href={`/dashboard/traces?t=${run.id}`} className="inline-flex items-center gap-1 text-sm text-accent hover:underline">
         <Activity className="size-3.5" aria-hidden /> Open the full trace
       </Link>
     </div>

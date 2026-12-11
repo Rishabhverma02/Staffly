@@ -10,7 +10,7 @@ import { ApiError, nullIfNotFound } from "@/lib/api-client";
 
 export const metadata: Metadata = { title: "Test chat" };
 
-export default function TestChatPage({ searchParams }: PageProps<"/test-chat">) {
+export default function TestChatPage({ searchParams }: PageProps<"/dashboard/test-chat">) {
   return (
     <>
       <PageHeader
@@ -24,7 +24,7 @@ export default function TestChatPage({ searchParams }: PageProps<"/test-chat">) 
   );
 }
 
-async function TestChat({ searchParams }: Pick<PageProps<"/test-chat">, "searchParams">) {
+async function TestChat({ searchParams }: Pick<PageProps<"/dashboard/test-chat">, "searchParams">) {
   const { c } = await searchParams;
   await connection();
   const loaded = await loadOrError(async () => {

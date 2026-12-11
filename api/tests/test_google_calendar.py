@@ -155,7 +155,7 @@ async def test_connecting_stores_the_account_and_copies_upcoming_visits(
         "/v1/integrations/google/callback", params={"code": "good-code", "state": query["state"][0]}
     )
     assert back.status_code == 303
-    assert back.headers["location"] == "http://localhost:3000/settings?calendar=connected&copied=1#calendar"
+    assert back.headers["location"] == "http://localhost:3000/dashboard/settings?calendar=connected&copied=1#calendar"
 
     status = (await client.get("/v1/integrations/google", headers=headers)).json()
     assert status == {

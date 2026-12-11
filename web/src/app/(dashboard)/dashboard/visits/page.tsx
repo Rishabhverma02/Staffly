@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Visits" };
 
-async function Visits({ searchParams }: Pick<PageProps<"/visits">, "searchParams">) {
+async function Visits({ searchParams }: Pick<PageProps<"/dashboard/visits">, "searchParams">) {
   const { when } = await searchParams;
   await connection();
   const past = when === "past";
@@ -24,24 +24,24 @@ async function Visits({ searchParams }: Pick<PageProps<"/visits">, "searchParams
   );
 }
 
-async function Tabs({ searchParams }: Pick<PageProps<"/visits">, "searchParams">) {
+async function Tabs({ searchParams }: Pick<PageProps<"/dashboard/visits">, "searchParams">) {
   const { when } = await searchParams;
   const past = when === "past";
   const tab = (active: boolean) =>
     cn("rounded-md px-3 py-1.5 text-xs font-medium", active ? "bg-surface shadow-sm" : "text-muted hover:text-inherit");
   return (
     <nav aria-label="Which visits" className="mb-4 inline-flex gap-1 rounded-lg bg-subtle p-1">
-      <Link href="/visits" className={tab(!past)} aria-current={!past ? "page" : undefined}>
+      <Link href="/dashboard/visits" className={tab(!past)} aria-current={!past ? "page" : undefined}>
         Upcoming
       </Link>
-      <Link href="/visits?when=past" className={tab(past)} aria-current={past ? "page" : undefined}>
+      <Link href="/dashboard/visits?when=past" className={tab(past)} aria-current={past ? "page" : undefined}>
         Past
       </Link>
     </nav>
   );
 }
 
-export default function VisitsPage({ searchParams }: PageProps<"/visits">) {
+export default function VisitsPage({ searchParams }: PageProps<"/dashboard/visits">) {
   return (
     <>
       <PageHeader

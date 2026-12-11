@@ -88,7 +88,7 @@ export function ApprovalQueue({ pending, decided, now }: { pending: Approval[]; 
 
 /** The chat a question belongs to: test chats live in Test chat, real ones in the inbox. */
 function chatHref(a: Approval): string {
-  return a.isTest ? `/test-chat?c=${a.conversationId}` : `/inbox?c=${a.conversationId}`;
+  return a.isTest ? `/dashboard/test-chat?c=${a.conversationId}` : `/dashboard/inbox?c=${a.conversationId}`;
 }
 
 function Header({ approval: a, at }: { approval: Approval; at: Date }) {

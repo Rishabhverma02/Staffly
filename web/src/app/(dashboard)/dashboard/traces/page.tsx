@@ -10,7 +10,7 @@ import { ApiError, nullIfNotFound } from "@/lib/api-client";
 
 export const metadata: Metadata = { title: "Agent traces" };
 
-export default function TracesPage({ searchParams }: PageProps<"/traces">) {
+export default function TracesPage({ searchParams }: PageProps<"/dashboard/traces">) {
   return (
     <>
       <PageHeader
@@ -24,7 +24,7 @@ export default function TracesPage({ searchParams }: PageProps<"/traces">) {
   );
 }
 
-async function Traces({ searchParams }: Pick<PageProps<"/traces">, "searchParams">) {
+async function Traces({ searchParams }: Pick<PageProps<"/dashboard/traces">, "searchParams">) {
   const { t } = await searchParams;
   await connection();
   const loaded = await loadOrError(async () => {

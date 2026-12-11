@@ -37,7 +37,7 @@ describe("OverviewNumbers", () => {
     const { rerender } = render(<OverviewNumbers stats={makeStats({ needsHuman: 1 })} />);
     expect(screen.getByRole("link", { name: /1 chat is waiting/ })).toHaveAttribute(
       "href",
-      "/inbox?status=needs_human",
+      "/dashboard/inbox?status=needs_human",
     );
     rerender(<OverviewNumbers stats={makeStats({ needsHuman: 0 })} />);
     expect(screen.queryByRole("link", { name: /waiting/ })).not.toBeInTheDocument();

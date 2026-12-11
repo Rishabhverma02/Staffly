@@ -148,7 +148,7 @@ async def _event(scope: TenantScope, booking: Booking, timezone: str) -> dict:
         f"Project: {project.name}" if project else None,
         f"Note: {booking.note}" if booking.note else None,
         "Booked by the AI in a chat" if booking.booked_by == "ai" else "Booked by the team",
-        f"Change or cancel it in Staffly, not here: {get_settings().web_url}/visits",
+        f"Change or cancel it in Staffly, not here: {get_settings().web_url}/dashboard/visits",
     ]
     return {
         "summary": summary[:200],

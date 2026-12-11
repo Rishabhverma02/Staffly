@@ -11,7 +11,7 @@ import type { ConversationStatus } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Inbox" };
 
-export default function InboxPage({ searchParams }: PageProps<"/inbox">) {
+export default function InboxPage({ searchParams }: PageProps<"/dashboard/inbox">) {
   return (
     <>
       <PageHeader
@@ -29,7 +29,7 @@ function parseFilter(value: unknown): ConversationStatus | "all" {
   return inboxFilters.find((f) => f.id === value)?.id ?? "all";
 }
 
-async function Inbox({ searchParams }: Pick<PageProps<"/inbox">, "searchParams">) {
+async function Inbox({ searchParams }: Pick<PageProps<"/dashboard/inbox">, "searchParams">) {
   const { status, c } = await searchParams;
   const filter = parseFilter(status);
   await connection();

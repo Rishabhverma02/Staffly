@@ -2,6 +2,8 @@
 
 Last updated: 10 December 2026
 
+> The published version, with sections for businesses and website visitors, is the website's /privacy page ([web/src/app/(site)/privacy/page.tsx](../web/src/app/(site)/privacy/page.tsx)).
+
 Staffly is an AI sales assistant that businesses use to reply to people who contact them on WhatsApp
 and other channels. This policy explains what information Staffly handles when you message a business
 that uses it, and what you can do about it.

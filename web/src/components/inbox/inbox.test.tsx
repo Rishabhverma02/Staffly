@@ -45,7 +45,7 @@ describe("InboxView", () => {
   it("lists conversations with links that keep the filter", () => {
     renderInbox({ filter: "needs_human" });
     const link = screen.getByRole("link", { name: /Imran Shaikh/ });
-    expect(link).toHaveAttribute("href", `/inbox?status=needs_human&c=${other.id}`);
+    expect(link).toHaveAttribute("href", `/dashboard/inbox?status=needs_human&c=${other.id}`);
     expect(screen.getByRole("link", { name: "Needs a person" })).toHaveAttribute("aria-current", "page");
     expect(within(link).getByText("38m ago")).toBeInTheDocument();
   });
@@ -136,9 +136,9 @@ describe("ConversationActions", () => {
 
 describe("helpers", () => {
   it("builds inbox links", () => {
-    expect(inboxHref("all")).toBe("/inbox");
-    expect(inboxHref("all", "c1")).toBe("/inbox?c=c1");
-    expect(inboxHref("closed", "c1")).toBe("/inbox?status=closed&c=c1");
+    expect(inboxHref("all")).toBe("/dashboard/inbox");
+    expect(inboxHref("all", "c1")).toBe("/dashboard/inbox?c=c1");
+    expect(inboxHref("closed", "c1")).toBe("/dashboard/inbox?status=closed&c=c1");
   });
 
   it("previews the last message with who sent it", () => {

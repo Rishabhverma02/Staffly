@@ -9,9 +9,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
 ## Project layout
 
 ```
-web/      Next.js dashboard (overview, inbox, leads, test chat and agent traces on the real API; other pages on sample data)
+web/      Next.js app: the public website at / (home, privacy, terms, data deletion, contact) and the dashboard at /dashboard
 api/      FastAPI + LangGraph backend (leads, conversations and stats live; agents still placeholders)
-docs/     Architecture
+docs/     Architecture and guides
 docker-compose.yml   Postgres (pgvector), Redis, API, worker
 ```
 
@@ -23,7 +23,7 @@ Requires Node.js 20+.
 cd web
 cp .env.example .env.local
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # website http://localhost:3000, dashboard http://localhost:3000/dashboard
 ```
 
 ## Run the backend

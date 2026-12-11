@@ -61,7 +61,7 @@ export function OverviewNumbers({ stats }: { stats: OverviewStats }) {
 
       {stats.needsHuman > 0 && (
         <Link
-          href="/inbox?status=needs_human"
+          href="/dashboard/inbox?status=needs_human"
           className="mt-4 flex items-center gap-3 rounded-xl border border-border bg-warning-soft px-5 py-3 text-sm text-warning-text hover:underline"
         >
           <Hand className="size-4" aria-hidden />
