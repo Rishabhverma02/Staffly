@@ -2,9 +2,10 @@
 
 import { BookOpen, CalendarCheck, MessageCircle, Target, Zap } from "lucide-react";
 import type { ReactNode } from "react";
-import { Container, Eyebrow, Lead, Reveal, Section, SectionHead, SectionTitle } from "@/components/site/ui";
+import { Container, Eyebrow, Lead, Reveal, Section, SectionHead, SectionTitle } from "@/components/site";
 import { features } from "./content";
-import { Avatar, Bento, BentoCard, CardText, Chip, IconBadge, MiniInbox, Pill, Timeline, Visual } from "./landing.styled";
+import { Bento, BentoCard, CardText, Chip, MiniInbox, Timeline, Visual } from "./Features.styled";
+import { Avatar, IconBadge, Pill } from "./shared.styled";
 
 function Feature({
   title,
@@ -86,17 +87,17 @@ export function Features() {
             <Feature {...features.inbox} span={3}>
               <MiniInbox aria-hidden>
                 <li>
-                  <Avatar $color="#2563eb">AJ</Avatar>
+                  <Avatar $index={0}>AJ</Avatar>
                   <span>Amit Jain · Saturday 11:00 AM, Green Valley</span>
                   <Pill $tone="green">Visit booked</Pill>
                 </li>
                 <li>
-                  <Avatar $color="#f59e0b">RM</Avatar>
+                  <Avatar $index={3}>RM</Avatar>
                   <span>Rohit Mehta · &ldquo;Can I get 2% off this week?&rdquo;</span>
                   <Pill $tone="amber">Asking team</Pill>
                 </li>
                 <li>
-                  <Avatar $color="#7c3aed">PS</Avatar>
+                  <Avatar $index={1}>PS</Avatar>
                   <span>Priya S. · Possession date answered</span>
                   <Pill $tone="blue">Replied</Pill>
                 </li>

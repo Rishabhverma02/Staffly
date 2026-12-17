@@ -1,9 +1,10 @@
 "use client";
 
 import { CircleCheck, MessageCircleQuestion } from "lucide-react";
-import { Eyebrow, Lead, Reveal, Section, SectionTitle } from "@/components/site/ui";
+import { Eyebrow, Lead, Reveal, Section, SectionTitle } from "@/components/site";
 import { controls } from "./content";
-import { AskCard, AskTitle, CheckList, FakeButtons, IconBadge, Pill, Quote, Split } from "./landing.styled";
+import { AskCard, AskTitle, CheckList, FakeButtons, Quote, Split } from "./Control.styled";
+import { IconBadge, Pill } from "./shared.styled";
 
 export function Control() {
   return (

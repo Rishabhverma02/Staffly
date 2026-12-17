@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
-import { Footer } from "@/components/site/footer";
-import { Header } from "@/components/site/header";
-import { Providers } from "@/components/site/providers";
+import { Footer, Header } from "@/components/site";
+import { StyleProvider } from "@/styles";
 
-// The public website (home, privacy, terms, data deletion, contact). Styled with styled-components;
-// it has its own root layout, so the dashboard's Tailwind styles don't apply here.
-// Page sections live next to their routes: _landing for the home page, _legal for the policy pages,
-// and <page>/_components for the rest. Header, footer, theme and shared UI are in components/site.
+// The public website (home, privacy, terms, data deletion, contact). It has its own root layout.
+// Home page sections are in _landing, the policy page layout in _legal, other pages' parts in <page>/_components.
+// See docs/FRONTEND_STRUCTURE.md.
 
 const sans = Geist({ variable: "--font-site-sans", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-site-mono", subsets: ["latin"] });
@@ -27,11 +25,11 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <Providers>
+        <StyleProvider>
           <Header />
           <main>{children}</main>
           <Footer />
-        </Providers>
+        </StyleProvider>
       </body>
     </html>
   );

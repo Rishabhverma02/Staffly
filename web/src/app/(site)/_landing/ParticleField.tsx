@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ParticleCanvas } from "./landing.styled";
+import { useTheme } from "styled-components";
+import { ParticleCanvas } from "./ParticleField.styled";
 
 // The drifting field of small coloured dashes behind the hero. Dashes sit in a wide ring around the
 // headline, drift slowly and move aside from the pointer. Draws one still frame when the visitor
 // prefers reduced motion, and pauses while the hero is off screen.
 
-const COLORS = ["#2563eb", "#7c3aed", "#0ea5a4", "#60a5fa", "#a78bfa"];
-
 type Dash = { x: number; y: number; angle: number; len: number; color: string; phase: number; speed: number; alpha: number };
 
-function makeDashes(width: number, height: number): Dash[] {
+function makeDashes(width: number, height: number, colors: readonly string[]): Dash[] {
   const count = Math.round(Math.min(220, (width * height) / 5200));
   const cx = width / 2;
   const cy = height * 0.46;
@@ -27,7 +26,7 @@ function makeDashes(width: number, height: number): Dash[] {
       y,
       angle: a + Math.PI / 2 + (Math.random() - 0.5) * 0.6,
       len: 3 + Math.random() * 5,
-      color: COLORS[i % COLORS.length],
+      color: colors[i % colors.length],
       phase: Math.random() * Math.PI * 2,
       speed: 0.25 + Math.random() * 0.5,
       alpha: 0.35 + Math.random() * 0.55,
@@ -38,6 +37,7 @@ function makeDashes(width: number, height: number): Dash[] {
 
 export function ParticleField() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const colors = useTheme().particles;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -61,7 +61,7 @@ export function ParticleField() {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      dashes = makeDashes(width, height);
+      dashes = makeDashes(width, height, colors);
       if (still) draw(0);
     };
 
@@ -128,7 +128,7 @@ export function ParticleField() {
       window.removeEventListener("pointermove", onPointer);
       document.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [colors]);
 
   return <ParticleCanvas ref={ref} aria-hidden />;
 }

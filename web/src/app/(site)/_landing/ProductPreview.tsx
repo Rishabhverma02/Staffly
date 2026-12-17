@@ -1,9 +1,8 @@
 "use client";
 
 import { CalendarCheck } from "lucide-react";
-import { chat, leads } from "./content";
+import { chat, learned, leads } from "./content";
 import {
-  Avatar,
   Bubble,
   ChatBody,
   ChatHead,
@@ -12,7 +11,6 @@ import {
   LeadRow,
   Pane,
   PaneTitle,
-  Pill,
   PreviewCaption,
   PreviewFrame,
   PreviewStage,
@@ -20,12 +18,13 @@ import {
   Window,
   WindowBar,
   WindowBody,
-} from "./landing.styled";
+  WindowDot,
+} from "./ProductPreview.styled";
+import { Avatar, Pill } from "./shared.styled";
 
 // An illustration of the Staffly dashboard: the team's inbox, a WhatsApp chat the AI handled, and
 // what it learned about the buyer.
 
-const avatarColors = ["#2563eb", "#7c3aed", "#0ea5a4", "#f59e0b"];
 const initials = (name: string) =>
   name
     .split(" ")
@@ -39,9 +38,9 @@ export function ProductPreview() {
       <PreviewFrame aria-label="Example of a lead chat in the Staffly dashboard">
         <Window>
           <WindowBar aria-hidden>
-            <i style={{ backgroundColor: "#F25D58", border: "1px solid #ee2f29ff" }} />
-            <i style={{ backgroundColor: "#F8BC3C", border: "1px solid #f8b420ff" }} />
-            <i style={{ backgroundColor: "#44CB4E", border: "1px solid #23ca2eff" }} />
+            <WindowDot $index={0} />
+            <WindowDot $index={1} />
+            <WindowDot $index={2} />
             <span>Staffly · Inbox</span>
           </WindowBar>
           <WindowBody>
@@ -49,7 +48,7 @@ export function ProductPreview() {
               <PaneTitle>Leads</PaneTitle>
               {leads.map((l, i) => (
                 <LeadRow key={l.name} $active={l.active}>
-                  <Avatar $color={avatarColors[i]}>{initials(l.name)}</Avatar>
+                  <Avatar $index={i}>{initials(l.name)}</Avatar>
                   <div>
                     <strong>
                       {l.name} <Pill $tone={l.tone}>{l.status}</Pill>
@@ -62,7 +61,7 @@ export function ProductPreview() {
 
             <Pane as={ChatPane}>
               <ChatHead>
-                <Avatar $color="#ffffff33">AJ</Avatar>
+                <Avatar $onDark>AJ</Avatar>
                 <div>
                   <strong>Amit Jain</strong>
                   <small>Replied by Staffly for Sharma Realty</small>
@@ -81,26 +80,12 @@ export function ProductPreview() {
             <Pane $hideBelow="tablet" aria-hidden>
               <PaneTitle>What Staffly learned</PaneTitle>
               <Facts>
-                <div>
-                  <dt>City</dt>
-                  <dd>Indore</dd>
-                </div>
-                <div>
-                  <dt>Looking for</dt>
-                  <dd>2BHK</dd>
-                </div>
-                <div>
-                  <dt>Budget</dt>
-                  <dd>₹60 lakh</dd>
-                </div>
-                <div>
-                  <dt>Purpose</dt>
-                  <dd>To live in</dd>
-                </div>
-                <div>
-                  <dt>Suggested</dt>
-                  <dd>Green Valley</dd>
-                </div>
+                {learned.map((f) => (
+                  <div key={f.label}>
+                    <dt>{f.label}</dt>
+                    <dd>{f.value}</dd>
+                  </div>
+                ))}
               </Facts>
               <VisitCard>
                 <small>

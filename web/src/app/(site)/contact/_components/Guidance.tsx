@@ -2,8 +2,8 @@
 
 import { Building2, Mail, MapPin } from "lucide-react";
 import Link from "next/link";
-import { site } from "@/components/site/info";
-import { GuideCard, InfoCard, Side } from "./contact.styled";
+import { site } from "@/components/site";
+import { GuideCard, InfoCard, Side } from "./Guidance.styled";
 
 export function Guidance() {
   return (

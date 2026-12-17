@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { site } from "@/components/site/info";
+import { site } from "@/components/site";
 import { LegalShell, type LegalSection } from "../_legal";
 
 export const metadata: Metadata = { title: "Data deletion" };

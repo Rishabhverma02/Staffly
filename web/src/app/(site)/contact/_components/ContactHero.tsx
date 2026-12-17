@@ -1,9 +1,9 @@
 "use client";
 
-import { Container, Eyebrow } from "@/components/site/ui";
-import { HeroWrap } from "./contact.styled";
+import { Container, Eyebrow } from "@/components/site";
+import { HeroWrap } from "./ContactHero.styled";
 
-export function Hero() {
+export function ContactHero() {
   return (
     <HeroWrap>
       <Container>

@@ -2,9 +2,9 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { Eyebrow, Lead, Reveal, Section, SectionTitle } from "@/components/site/ui";
+import { Eyebrow, Lead, Reveal, Section, SectionTitle } from "@/components/site";
 import { faqs } from "./content";
-import { FaqGrid, FaqList } from "./landing.styled";
+import { FaqGrid, FaqList } from "./Faq.styled";
 
 export function Faq() {
   return (

@@ -1,1 +1,2 @@
-export { LegalShell, type LegalSection } from "./LegalShell";
+export { LegalShell } from "./LegalShell";
+export type { LegalSection } from "./LegalShell.types";

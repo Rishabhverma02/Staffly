@@ -1,5 +1,5 @@
 import "styled-components";
-import type { Theme } from "@/components/site/theme";
+import type { Theme } from "./theme";
 
 // Lets components read theme values with type checking.
 declare module "styled-components" {

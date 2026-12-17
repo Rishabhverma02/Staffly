@@ -1,25 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { site } from "@/components/site/info";
-import { Container, Eyebrow } from "@/components/site/ui";
+import { Container, Eyebrow, site } from "@/components/site";
 import { Contents } from "./Contents";
-import { Body, Intro, Layout, Masthead, Meta } from "./styled";
-
-export type LegalSection = { id: string; title: string; body: ReactNode };
+import { Body, Intro, Layout, Masthead, Meta } from "./LegalShell.styled";
+import type { LegalShellProps } from "./LegalShell.types";
 
 // Layout for the policy pages: a title block, then the sections with a sticky table of contents.
-export function LegalShell({
-  title,
-  path,
-  intro,
-  sections,
-}: {
-  title: string;
-  path: string;
-  intro: ReactNode;
-  sections: LegalSection[];
-}) {
+export function LegalShell({ title, path, intro, sections }: LegalShellProps) {
   return (
     <>
       <Masthead>

@@ -1,9 +1,8 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { DASHBOARD_PATH } from "@/components/site/info";
-import { Actions, ButtonLink, Container, Reveal } from "@/components/site/ui";
-import { ClosingPanel, ClosingSection } from "./landing.styled";
+import { Actions, ButtonLink, Container, DASHBOARD_PATH, Reveal } from "@/components/site";
+import { ClosingPanel, ClosingSection } from "./Closing.styled";
 
 export function Closing() {
   return (

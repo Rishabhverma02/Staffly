@@ -1,18 +1,8 @@
 "use client";
 
 import { ArrowRight, CalendarCheck, Languages, MessageCircle } from "lucide-react";
-import { DASHBOARD_PATH } from "@/components/site/info";
-import { ButtonLink, GradientText } from "@/components/site/ui";
-import {
-  Badge,
-  HeroActions,
-  HeroInner,
-  HeroNote,
-  HeroText,
-  HeroTitle,
-  HeroWrap,
-  Trust,
-} from "./landing.styled";
+import { ButtonLink, DASHBOARD_PATH, GradientText } from "@/components/site";
+import { Badge, HeroActions, HeroInner, HeroNote, HeroText, HeroTitle, HeroWrap, Trust } from "./Hero.styled";
 import { ParticleField } from "./ParticleField";
 import { ProductPreview } from "./ProductPreview";
 

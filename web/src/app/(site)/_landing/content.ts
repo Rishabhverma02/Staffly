@@ -111,3 +111,12 @@ export const leads = [
   { name: "Rohit Mehta", text: "Can I get 2% off this week?", status: "Asking team", tone: "amber", active: false },
   { name: "Neha Kapoor", text: "3BHK floor plan bhej do", status: "Replied", tone: "blue", active: false },
 ] as const;
+
+// What the product preview shows Staffly learned about the buyer.
+export const learned = [
+  { label: "City", value: "Indore" },
+  { label: "Looking for", value: "2BHK" },
+  { label: "Budget", value: "₹60 lakh" },
+  { label: "Purpose", value: "To live in" },
+  { label: "Suggested", value: "Green Valley" },
+];

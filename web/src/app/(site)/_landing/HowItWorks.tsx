@@ -1,8 +1,8 @@
 "use client";
 
-import { Container, Eyebrow, Lead, Reveal, Section, SectionHead, SectionTitle } from "@/components/site/ui";
+import { Container, Eyebrow, Lead, Reveal, Section, SectionHead, SectionTitle } from "@/components/site";
 import { steps } from "./content";
-import { Step, StepList } from "./landing.styled";
+import { Step, StepList } from "./HowItWorks.styled";
 
 export function HowItWorks() {
   return (

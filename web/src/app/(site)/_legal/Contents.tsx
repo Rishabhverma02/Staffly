@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Aside, Related, TocList, TocTitle } from "./styled";
+import { Aside, Related, TocList, TocTitle } from "./Contents.styled";
+import type { ContentsItem } from "./LegalShell.types";
+import { useActiveSection } from "./useActiveSection";
 
 const legalPages = [
   { href: "/privacy", label: "Privacy Policy" },
@@ -12,26 +13,8 @@ const legalPages = [
 ];
 
 // The sticky "On this page" list beside a policy. Marks the section being read.
-export function Contents({ items, current }: { items: { id: string; title: string }[]; current: string }) {
-  const [active, setActive] = useState(items[0]?.id);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const seen = new Map<string, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) seen.set(e.target.id, e.isIntersecting);
-        const first = items.find((i) => seen.get(i.id));
-        if (first) setActive(first.id);
-      },
-      { rootMargin: "-80px 0px -60% 0px" },
-    );
-    for (const i of items) {
-      const el = document.getElementById(i.id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
-  }, [items]);
+export function Contents({ items, current }: { items: ContentsItem[]; current: string }) {
+  const active = useActiveSection(items.map((i) => i.id));
 
   return (
     <Aside>

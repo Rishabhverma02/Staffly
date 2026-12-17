@@ -1,7 +1,7 @@
 "use client";
 
 import { ContactForm } from "./ContactForm";
-import { Grid } from "./contact.styled";
+import { Grid } from "./ContactSection.styled";
 import { Guidance } from "./Guidance";
 
 export function ContactSection() {

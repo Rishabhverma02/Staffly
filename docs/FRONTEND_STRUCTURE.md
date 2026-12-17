@@ -1,0 +1,192 @@
+# Frontend structure
+
+How the web app (`web/`) is organised, and the rules to follow when you add to it. The aim: open any folder and know where everything is.
+
+> **Migration in progress.** The public website follows these rules; see `web/src/app/(site)` for working examples, and `contact/_components/ContactForm/` for a full component folder. The dashboard is moving from Tailwind to styled-components one area at a time; until an area has moved, it keeps its old layout.
+
+## The short version
+
+- Pages (`page.tsx`) are thin and run on the server. They set metadata, load data and arrange sections.
+- UI lives in components. Each component's styles, types and logic sit next to it, in files that share its name.
+- Styling uses **styled-components** only, with values from the theme.
+- Keep code next to the route that uses it. Move it to `src/components/` when a second route needs it.
+
+## Folder map
+
+```
+web/src/
+  app/                        Routes only (Next.js App Router)
+    (site)/                   Public website: home, contact, policies
+      page.tsx
+      _landing/               Home page sections (private folder: not a route)
+      _legal/                 Shared layout for the policy pages
+      contact/
+        page.tsx
+        _components/          Parts used only by /contact
+    (dashboard)/dashboard/    The logged-in app
+      inbox/
+        page.tsx
+        _components/          Parts used only by /dashboard/inbox
+  components/
+    ui/                       Shared building blocks: Button, Card, Badge, Container…
+    site/                     Website header and footer
+    shell/                    Dashboard sidebar and top bar
+  hooks/                      Hooks used by more than one feature
+  lib/                        Code that isn't React: API client, Server Actions, formatting
+  styles/                     Theme, global styles, styled-components setup
+  types/                      Shared domain types (Lead, Visit, Project…)
+  test/                       Test fixtures and helpers
+```
+
+Folders whose names start with `_` are **private**: Next.js never turns them into URLs. Use them for anything inside `app/` that isn't a route.
+
+## Naming
+
+| What | Style | Example |
+|---|---|---|
+| Folders and routes | kebab-case | `data-deletion/`, `test-chat/` |
+| Component files | PascalCase, same name as the component | `LeadsTable.tsx` → `export function LeadsTable()` |
+| A component's styles, types, tests | Component name + suffix | `LeadsTable.styled.ts`, `LeadsTable.types.ts`, `LeadsTable.test.tsx` |
+| Hooks | `use` + PascalCase | `useLeadsTable.ts` |
+| Other modules | camelCase | `apiClient.ts`, `format.ts`, `content.ts` |
+| Next.js special files | Next.js's names | `page.tsx`, `layout.tsx`, `error.tsx` |
+
+Name files after the component, not `styled.ts` or `types.ts`: with ten tabs open, `Hero.styled.ts` tells you where you are, and you can find any file by searching for its name.
+
+## One component, from small to large
+
+**Start as one file**, plus its styles:
+
+```
+_components/
+  Hero.tsx
+  Hero.styled.ts
+```
+
+**Make it a folder** once it needs more than those two: a hook, types, utils or a subcomponent. (A test alone doesn't count.)
+
+```
+_components/
+  Team/
+    Team.tsx              UI only
+    Team.styled.ts        styled-components
+    Team.types.ts         types, if other files need them
+    useTeam.ts            state, effects, data calls
+    team.utils.ts         plain functions (no React)
+    Team.test.tsx         tests
+    TeamCard.tsx          a piece only Team uses
+    index.ts              export { Team } from "./Team";
+```
+
+Split a file when it gets past about **250 lines**: logic goes to the hook, plain functions go to utils, parts of the UI become subcomponents.
+
+## What goes in each file
+
+**`page.tsx`**: a server component. It sets metadata, loads data and passes it down as props. No styles, no hooks, no `"use client"`.
+
+```tsx
+// app/(dashboard)/dashboard/leads/page.tsx
+import { getLeads } from "@/lib/api";
+import { LeadsTable } from "./_components";
+
+export const metadata = { title: "Leads" };
+
+export default async function LeadsPage() {
+  const leads = await getLeads();
+  return <LeadsTable leads={leads} />;
+}
+```
+
+**`Team.tsx`**: the UI. It reads like the screen it draws. It starts with `"use client"`, because styled-components need the browser.
+
+```tsx
+"use client";
+
+import { Card, Grid } from "./Team.styled";
+import type { TeamProps } from "./Team.types";
+import { useTeam } from "./useTeam";
+
+export function Team({ members }: TeamProps) {
+  const { visible, showAll, toggle } = useTeam(members);
+  return (
+    <Grid>
+      {visible.map((m) => <Card key={m.id}>{m.name}</Card>)}
+      <button onClick={toggle}>{showAll ? "Show less" : "Show all"}</button>
+    </Grid>
+  );
+}
+```
+
+**`useTeam.ts`**: the component's logic (state, effects, calls to Server Actions, messages). It returns only what the UI needs: values and handlers.
+
+```ts
+import { useState } from "react";
+import type { Member } from "./Team.types";
+
+export function useTeam(members: Member[]) {
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? members : members.slice(0, 6);
+  return { visible, showAll, toggle: () => setShowAll((s) => !s) };
+}
+```
+
+**`Team.styled.ts`**: styled-components only, with no JSX and no logic. It starts with `"use client"` (styled-components only run in the browser), so importing it from anywhere is safe.
+
+Styles used by several components in one folder go in `shared.styled.ts` in that folder (see `_landing/shared.styled.ts`).
+
+**`Team.types.ts`**: props and data shapes. Types used across features (such as `Lead`) belong in `src/types/`.
+
+**`team.utils.ts`**: plain functions with no React. They are the easiest code to test, so move logic here whenever it doesn't need state.
+
+## Server and client
+
+- `page.tsx` and `layout.tsx` stay server components.
+- Put `"use client"` on the components that render styled-components, use state or effects, or handle events, and nowhere higher.
+- Load data on the server and pass it down as props. Changes go through Server Actions in `src/lib/actions.ts`.
+- Every `*.styled.ts` file starts with `"use client"`. Without it, a server file that imports it (even through an `index.ts`) fails to build.
+
+## Imports and index files
+
+- Use the `@/` alias instead of long relative paths: `import { Button } from "@/components/ui"`.
+- Add an `index.ts` at a **feature boundary** (a `_components/` folder, a component folder, `components/ui/`). It lists what the rest of the app may use:
+  ```ts
+  export { Hero } from "./Hero";
+  export { Team } from "./Team";
+  ```
+- Name each export; don't use `export *`. It hides what a folder offers, skips default exports, and can pull client code into server files.
+- Inside a feature, import files directly (`./Team.styled`), not through its own `index.ts`. That avoids circular imports.
+- No `index.ts` inside route folders.
+
+## Exports
+
+- Components, hooks and functions use **named exports**: `export function Hero()`.
+- Use `export default` only where Next.js requires it: `page`, `layout`, `error`, `loading`, `not-found`.
+
+## Styling rules
+
+- Take every colour, size, radius, shadow and breakpoint from the theme in `src/styles/theme.ts` (`${({ theme }) => theme.color.ink}`); never type a hex value into a component.
+- For a see-through version of a theme colour, use `alpha`: `${({ theme }) => alpha(theme.color.brand, 0.2)}`.
+- Props that only steer styles start with `$` (`$variant`, `$active`), so they never reach the HTML.
+- No inline `style={{…}}`. Write a styled component, even a small one.
+- Use the shared pieces in `components/ui` before writing a new button or card.
+- Media queries use the theme's breakpoints: `${({ theme }) => theme.mobile} { … }`.
+
+## Copy and data
+
+Long text and lists that a page shows (features, FAQs, steps) go in a `content.ts` next to the components, so you can change wording without touching layout.
+
+## Tests
+
+- Tests sit next to the code they test: `Team.test.tsx` beside `Team.tsx`, and `page.test.tsx` beside a `page.tsx`.
+- Render styled components with `renderWithTheme` from `@/test/renderWithTheme`.
+- Test what a person sees and does (roles, labels, text), not class names.
+- Run them with `npm test` in `web/`. On Windows, run Vitest from PowerShell, not Git Bash.
+
+## Checklist for a new component
+
+1. Used by one route? Put it in that route's `_components/`. Used by two or more? Put it in `src/components/<feature>/`.
+2. Create `Name.tsx` and `Name.styled.ts`.
+3. Has logic? Add `useName.ts`. Has plain functions? Add `name.utils.ts`.
+4. Add `Name.test.tsx`.
+5. Export it from the folder's `index.ts`.
+6. Before you open a pull request, run `npm test`, `npm run lint` and `npx tsc --noEmit`.
