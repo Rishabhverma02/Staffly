@@ -1,45 +1,27 @@
-import { CircleCheck, Mail, Hash, Sheet } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { CalendarConnection, type ConnectOutcome } from "@/components/settings/calendar-connection";
-import { PersonaForm } from "@/components/settings/persona-form";
-import { VisitHoursForm } from "@/components/settings/visit-hours-form";
-import { WhatsAppConnection } from "@/components/settings/whatsapp-connection";
-import { ApiErrorNotice, Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from "@/components/ui";
+import { ApiErrorNotice, CardBody, CardHeader, PageHeader } from "@/components/ui";
 import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
-import { workspace } from "@/lib/mock-data";
 import { activeTemplate } from "@/lib/template";
-import { formatInr } from "@/lib/utils";
+import {
+  CalendarConnection,
+  calendarOutcome,
+  GuardrailsCard,
+  IntegrationsCard,
+  PanelSkeleton,
+  PersonaForm,
+  SettingsGrid,
+  TemplateCard,
+  VisitHoursForm,
+  WhatsAppConnection,
+  WideCard,
+  WorkspaceCard,
+} from "./_components";
 
 export const metadata: Metadata = { title: "Settings" };
-
-const integrations = [
-  { name: "Gmail", detail: "sales@sharmarealty.example", Icon: Mail, connected: true },
-  { name: "Google Sheets (CRM)", detail: "Not connected", Icon: Sheet, connected: false },
-  { name: "Slack", detail: "Alerts to #leads", Icon: Hash, connected: false },
-];
-
-const guardrails = [
-  { label: "Monthly AI spend cap", value: formatInr(workspace.aiSpendCapInr, 0), hint: "The AI pauses and alerts you at the cap." },
-  { label: "Visits outside visit hours", value: "Go to a person", hint: "The AI only books free slots inside your visit hours." },
-  { label: "Prompt-injection protection", value: "On", hint: "Suspicious messages are blocked and logged." },
-  { label: "Mask phone numbers & emails", value: "On", hint: "PII is masked before any LLM call." },
-];
-
-function Row({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <div>
-        <p className="text-sm">{label}</p>
-        {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
-      </div>
-      <span className="tabular text-sm font-medium">{value}</span>
-    </div>
-  );
-}
 
 async function AssistantSettings() {
   await connection();
@@ -68,14 +50,7 @@ async function CalendarSettings({ searchParams }: { searchParams: SearchParams }
   const params = await searchParams;
   const status = await loadOrError(() => api.getCalendarStatus());
   if (status instanceof ApiError) return <ApiErrorNotice error={status} what="the Google Calendar connection" />;
-  const one = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : undefined);
-  const outcome: ConnectOutcome | undefined =
-    one("calendar") === "connected"
-      ? { ok: true, copied: Number(one("copied") ?? 0) }
-      : one("calendar") === "error"
-        ? { ok: false, reason: one("reason") ?? "Google didn't connect" }
-        : undefined;
-  return <CalendarConnection status={status} outcome={outcome} booking={activeTemplate.bookingNoun} />;
+  return <CalendarConnection status={status} outcome={calendarOutcome(params)} booking={activeTemplate.bookingNoun} />;
 }
 
 export default function SettingsPage({ searchParams }: { searchParams: SearchParams }) {
@@ -83,120 +58,60 @@ export default function SettingsPage({ searchParams }: { searchParams: SearchPar
     <>
       <PageHeader title="Settings" description="Workspace, industry template, connected tools and safety limits." />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="lg:col-span-2">
+      <SettingsGrid>
+        <WideCard>
           <CardHeader
             title="AI assistant"
             description="Who your customers chat with on WhatsApp. It writes like a member of your sales team."
           />
           <CardBody>
-            <Suspense fallback={<Skeleton className="h-48" />}>
+            <Suspense fallback={<PanelSkeleton $height={192} />}>
               <AssistantSettings />
             </Suspense>
           </CardBody>
-        </Card>
+        </WideCard>
 
-        <Card className="lg:col-span-2" id="whatsapp">
+        <WideCard id="whatsapp">
           <CardHeader
             title="WhatsApp"
             description="Connect your WhatsApp Business number (Meta's Cloud API): customers who message it chat with the AI."
           />
           <CardBody>
-            <Suspense fallback={<Skeleton className="h-40" />}>
+            <Suspense fallback={<PanelSkeleton $height={160} />}>
               <WhatsAppSettings />
             </Suspense>
           </CardBody>
-        </Card>
+        </WideCard>
 
-        <Card className="lg:col-span-2">
+        <WideCard>
           <CardHeader
             title="Visit hours"
             description={`When customers can book a ${activeTemplate.bookingNoun}. The AI offers free times inside these hours and confirms the one they choose.`}
           />
           <CardBody>
-            <Suspense fallback={<Skeleton className="h-40" />}>
+            <Suspense fallback={<PanelSkeleton $height={160} />}>
               <VisitHoursSettings />
             </Suspense>
           </CardBody>
-        </Card>
+        </WideCard>
 
-        <Card className="lg:col-span-2" id="calendar">
+        <WideCard id="calendar">
           <CardHeader
             title="Google Calendar"
             description={`Copy every ${activeTemplate.bookingNoun} to your Google Calendar, and keep its busy times free of visits.`}
           />
           <CardBody>
-            <Suspense fallback={<Skeleton className="h-20" />}>
+            <Suspense fallback={<PanelSkeleton $height={80} />}>
               <CalendarSettings searchParams={searchParams} />
             </Suspense>
           </CardBody>
-        </Card>
+        </WideCard>
 
-        <Card>
-          <CardHeader title="Workspace" />
-          <div className="divide-y divide-border px-5 py-2">
-            <Row label="Business name" value={workspace.name} />
-            <Row label="Plan" value={workspace.plan} />
-            <Row label="Reply languages" value="English, Hindi, Hinglish" hint="The AI replies in the customer's language." />
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Industry template"
-            description="Sets qualification questions, pipeline stages and follow-up sequences."
-          />
-          <CardBody>
-            <div className="flex items-center justify-between rounded-lg border border-accent/40 bg-accent-soft/40 px-4 py-3">
-              <div>
-                <p className="text-sm font-medium">{activeTemplate.name}</p>
-                <p className="mt-0.5 text-xs text-muted">
-                  Asks: {activeTemplate.qualificationFields.map((f) => f.label.toLowerCase()).join(", ")}
-                </p>
-              </div>
-              <Badge tone="accent">Active</Badge>
-            </div>
-            <div className="mt-2 flex items-center justify-between rounded-lg border border-border px-4 py-3 opacity-70">
-              <div>
-                <p className="text-sm font-medium">Coaching & admissions</p>
-                <p className="mt-0.5 text-xs text-muted">Course, exam, batch timing, parent or student</p>
-              </div>
-              <Badge>Coming soon</Badge>
-            </div>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title="Channels & tools" description="What the AI can read from and act on." />
-          <ul className="divide-y divide-border px-5 py-2">
-            {integrations.map(({ name, detail, Icon, connected }) => (
-              <li key={name} className="flex items-center gap-3 py-3">
-                <Icon className="size-4 text-muted" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">{name}</p>
-                  <p className="truncate text-xs text-muted">{detail}</p>
-                </div>
-                {connected ? (
-                  <Badge tone="good">
-                    <CircleCheck className="size-3" aria-hidden /> Connected
-                  </Badge>
-                ) : (
-                  <Button size="sm">Connect</Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card>
-          <CardHeader title="Guardrails" description="Limits the AI cannot cross on its own." />
-          <div className="divide-y divide-border px-5 py-2">
-            {guardrails.map((g) => (
-              <Row key={g.label} {...g} />
-            ))}
-          </div>
-        </Card>
-      </div>
+        <WorkspaceCard />
+        <TemplateCard />
+        <IntegrationsCard />
+        <GuardrailsCard />
+      </SettingsGrid>
     </>
   );
 }

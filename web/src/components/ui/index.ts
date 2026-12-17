@@ -21,4 +21,4 @@ export { PageHeader } from "./PageHeader";
 export { RowHead, RowLink, RowPreview, RowTime, RowTitle } from "./RowLink.styled";
 export { Skeleton } from "./Skeleton.styled";
 export { DataTable, Td, Th } from "./Table.styled";
-export { VisuallyHidden } from "./VisuallyHidden.styled";
+export { VisuallyHidden, visuallyHidden } from "./VisuallyHidden.styled";

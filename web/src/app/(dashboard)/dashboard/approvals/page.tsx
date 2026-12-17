@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ApprovalQueue } from "@/components/approvals/approval-queue";
-import { ApiErrorNotice, PageHeader, Skeleton } from "@/components/ui";
+import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
+import { ApprovalQueue, ApprovalsSkeleton } from "./_components";
 
 export const metadata: Metadata = { title: "Approvals" };
 
@@ -16,7 +16,7 @@ export default function ApprovalsPage() {
         title="Approvals"
         description="Questions only your team can answer: discounts and offers, prices or promises that aren't in your documents, complaints, anything your documents don't cover. The AI has already told the customer you'll get back to them."
       />
-      <Suspense fallback={<Skeleton className="h-64" />}>
+      <Suspense fallback={<ApprovalsSkeleton />}>
         <Queue />
       </Suspense>
     </>

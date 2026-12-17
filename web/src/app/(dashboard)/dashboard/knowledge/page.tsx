@@ -1,12 +1,21 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { DocumentsTable } from "@/components/knowledge/documents-table";
-import { AddTextForm, TryQuestion, UploadForm } from "@/components/knowledge/knowledge-controls";
-import { ApiErrorNotice, Card, CardBody, CardHeader, PageHeader, Skeleton } from "@/components/ui";
+import { ApiErrorNotice, Card, CardBody, CardHeader, PageHeader } from "@/components/ui";
 import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
+import {
+  AddTextForm,
+  DocumentsSkeleton,
+  DocumentsTable,
+  FormColumns,
+  Section,
+  SectionCard,
+  TableCard,
+  TryQuestion,
+  UploadForm,
+} from "./_components";
 
 export const metadata: Metadata = { title: "Knowledge base" };
 
@@ -15,9 +24,9 @@ async function Documents() {
   const documents = await loadOrError(() => api.listDocuments());
   if (documents instanceof ApiError) return <ApiErrorNotice error={documents} what="the knowledge base" />;
   return (
-    <Card className="overflow-x-auto">
+    <TableCard>
       <DocumentsTable documents={documents} now={new Date().toISOString()} />
-    </Card>
+    </TableCard>
   );
 }
 
@@ -29,7 +38,7 @@ export default function KnowledgePage() {
         description="Brochures, price lists and FAQs the AI answers from. Every answer shows the document it came from."
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <FormColumns>
         <Card>
           <CardHeader title="Upload a file" description="The AI reads it, and can use it from the next message." />
           <CardBody>
@@ -45,15 +54,15 @@ export default function KnowledgePage() {
             <AddTextForm />
           </CardBody>
         </Card>
-      </div>
+      </FormColumns>
 
-      <div className="mt-4">
-        <Suspense fallback={<Skeleton className="h-40" />}>
+      <Section>
+        <Suspense fallback={<DocumentsSkeleton />}>
           <Documents />
         </Suspense>
-      </div>
+      </Section>
 
-      <Card className="mt-4">
+      <SectionCard>
         <CardHeader
           title="Try a question"
           description="See which passages the AI would read before answering. Questions in Hinglish work too."
@@ -61,7 +70,7 @@ export default function KnowledgePage() {
         <CardBody>
           <TryQuestion />
         </CardBody>
-      </Card>
+      </SectionCard>
     </>
   );
 }

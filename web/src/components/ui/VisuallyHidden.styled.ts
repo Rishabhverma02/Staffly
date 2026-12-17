@@ -1,9 +1,9 @@
 "use client";
 
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 
-/** Text for screen readers only, such as a label for a search box that shows just an icon. */
-export const VisuallyHidden = styled.span`
+// Hidden on screen, still read by screen readers and still focusable (a file input behind its label).
+export const visuallyHidden = css`
   position: absolute;
   width: 1px;
   height: 1px;
@@ -13,4 +13,9 @@ export const VisuallyHidden = styled.span`
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+`;
+
+/** Text for screen readers only, such as a label for a search box that shows just an icon. */
+export const VisuallyHidden = styled.span`
+  ${visuallyHidden}
 `;

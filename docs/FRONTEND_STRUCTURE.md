@@ -2,7 +2,7 @@
 
 How the web app (`web/`) is organised, and the rules to follow when you add to it. The aim: open any folder and know where everything is.
 
-> **Migration in progress.** The public website follows these rules; see `web/src/app/(site)` for working examples, and `contact/_components/ContactForm/` for a full component folder. The dashboard is moving from Tailwind to styled-components one area at a time; until an area has moved, it keeps its old layout.
+> **Migration almost done.** The website and every dashboard page follow these rules; see `web/src/app/(site)` and `web/src/app/(dashboard)/dashboard/*/_components` for working examples, and `contact/_components/ContactForm/` for a full component folder. Tailwind is still installed until its removal in the last step, but no page uses its classes any more.
 
 ## The short version
 
@@ -187,9 +187,9 @@ Styles used by several components in one folder go in `shared.styled.ts` in that
 - Dashboard colours have a light and a dark value, listed in `src/styles/appPalette.ts`. `AppGlobalStyle` writes them as CSS variables (`--surface`, `--accent-soft`…), and `theme.app.color.surface` is just `var(--surface)`. Switching mode only changes `data-theme` on `<html>`: nothing re-renders and nothing flashes.
 - To add a colour, add it to both modes in `appPalette.ts`; the variable and `theme.app.color` entry follow on their own. `alpha` works on these colours too.
 
-### While Tailwind is still in the dashboard
+### While Tailwind is still installed
 
-Some dashboard screens still use Tailwind classes until they move over. A styled-components rule wins over a Tailwind class on the same element, so a shared ui component must not set a property that a caller changes with `className` (for example padding on `CardBody`). If a caller needs something different, give it its own element or a prop.
+No screen uses Tailwind classes any more, but Tailwind's base reset still applies (no margins on headings and paragraphs, tables with collapsed borders, inherited fonts in form fields). Styled components set these themselves where they matter, so removing Tailwind changes nothing; do the same in new components.
 
 ## Copy and data
 

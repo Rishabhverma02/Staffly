@@ -6,7 +6,7 @@ const pulse = keyframes`
   50% { opacity: 0.5; }
 `;
 
-/** Placeholder block shown while data streams in. Give it a size: <Skeleton className="h-40" /> or styled(Skeleton). */
+/** Placeholder block shown while data streams in. Give it a size with styled(Skeleton). */
 export const Skeleton = styled.div.attrs({ "aria-hidden": true })`
   border-radius: ${({ theme }) => theme.app.radius.md};
   background: ${({ theme }) => theme.app.color.subtle};
