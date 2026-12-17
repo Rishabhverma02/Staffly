@@ -5,7 +5,7 @@
 
 import { Plus, Send, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui";
 import { deleteTestChatAction, sendTestMessageAction, startTestChatAction } from "@/lib/actions";
 
 /** Messages worth trying: a price question in Hinglish, a visit, a discount, and an injection attempt. */

@@ -4,7 +4,7 @@ import { createGlobalStyle } from "styled-components";
 import { alpha } from "./theme";
 
 // Base styles for the website: box sizing, fonts, links, focus rings, reduced motion.
-export const GlobalStyle = createGlobalStyle`
+export const SiteGlobalStyle = createGlobalStyle`
   *, *::before, *::after { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: ${({ theme }) => theme.header}; }
   body {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { FunnelBars } from "@/components/charts/funnel-bars";
 import { LineChart } from "@/components/charts/line-chart";
 import { StatTile } from "@/components/charts/stat-tile";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardBody, CardHeader } from "@/components/ui";
 import { changeVsYesterday, dayLabel, formatDuration, formatPercent } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
 import type { OverviewStats } from "@/lib/types";

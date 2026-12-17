@@ -1,7 +1,7 @@
 // The documents in the knowledge base, with how each one was indexed.
 
 import { CircleAlert, CircleCheck, FileText, FileType, Loader2, NotebookText } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui";
 import { formatBytes, timeAgo } from "@/lib/format";
 import type { DocumentKind, DocumentStatus, KnowledgeDocument } from "@/lib/types";
 import { DeleteDocumentButton } from "./knowledge-controls";

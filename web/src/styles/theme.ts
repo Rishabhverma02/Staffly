@@ -1,4 +1,7 @@
+import { appColor } from "./appPalette";
+
 // Colours, sizes and breakpoints for every styled component.
+// The website uses the top-level values; the dashboard uses theme.app (it has light and dark modes).
 // Read them in styles: ${({ theme }) => theme.color.ink}. Never type a colour into a component.
 export const theme = {
   color: {
@@ -47,8 +50,9 @@ export const theme = {
     { fill: "#44cb4e", edge: "#23ca2e" },
   ],
   font: {
-    sans: "var(--font-site-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-    mono: "var(--font-site-mono), ui-monospace, SFMono-Regular, Menlo, monospace",
+    // Both root layouts load Geist into these variables.
+    sans: "var(--font-body), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    mono: "var(--font-code), ui-monospace, SFMono-Regular, Menlo, monospace",
   },
   gradient: "linear-gradient(100deg, #2563eb 0%, #7c3aed 50%, #0ea5a4 100%)",
   maxWidth: "1200px",
@@ -60,13 +64,30 @@ export const theme = {
   header: "72px",
   tablet: "@media (max-width: 960px)",
   mobile: "@media (max-width: 640px)",
+
+  // The dashboard.
+  app: {
+    color: appColor, // var(--…) references, so light and dark switch without a re-render
+    radius: { sm: "6px", md: "8px", lg: "12px", pill: "999px" },
+    sidebar: "240px",
+    topbar: "56px",
+    content: "1280px",
+    // Mobile first: these add larger-screen layouts.
+    small: "@media (min-width: 640px)",
+    desktop: "@media (min-width: 768px)",
+    wide: "@media (min-width: 1280px)",
+  },
 } as const;
 
 export type Theme = typeof theme;
 export type StatusTone = keyof Theme["status"];
 
-/** A theme colour (#rrggbb) at the given opacity, for glows and see-through layers: alpha(theme.color.brand, 0.2). */
-export function alpha(hex: string, opacity: number): string {
-  const n = parseInt(hex.slice(1, 7), 16);
+/**
+ * A theme colour at the given opacity, for glows and see-through layers: alpha(theme.color.brand, 0.2).
+ * Works for website colours (#rrggbb) and dashboard colours (var(--…)).
+ */
+export function alpha(color: string, opacity: number): string {
+  if (!color.startsWith("#")) return `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)`;
+  const n = parseInt(color.slice(1, 7), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`;
 }

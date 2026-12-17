@@ -4,7 +4,7 @@ import { Columns3, Rows3, Search } from "lucide-react";
 import Form from "next/form";
 import { useState } from "react";
 import { ScoreBadge } from "@/components/domain-badges";
-import { Card } from "@/components/ui/card";
+import { Card } from "@/components/ui";
 import { formatDuration, formatPhone, leadLabel, timeAgo } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
 import type { Lead, LeadStage } from "@/lib/types";
@@ -99,7 +99,7 @@ export function LeadsView({
                 <ul className="space-y-2">
                   {inStage.map((l) => (
                     <li key={l.id}>
-                      <Card className="p-3 hover:border-accent/40">
+                      <Card interactive className="p-3">
                         <p className="truncate text-sm font-medium">{leadLabel(l)}</p>
                         <p className="mt-1 truncate text-xs text-muted">{qualificationSummary(l)}</p>
                         <div className="mt-2 flex items-center justify-between gap-2">

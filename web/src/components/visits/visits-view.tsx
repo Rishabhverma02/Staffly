@@ -7,9 +7,7 @@
 import { CalendarClock, Check, MessageSquareText, UserX, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState, useTransition } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Badge, Button, Card } from "@/components/ui";
 import {
   loadAvailabilityAction,
   rescheduleVisitAction,

@@ -6,7 +6,7 @@
 import { FileUp, Search, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui";
 import {
   addTextDocumentAction,
   deleteDocumentAction,

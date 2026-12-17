@@ -3,8 +3,7 @@
 
 import { Bot, Brain, CircleAlert, Database, PauseCircle, ShieldAlert, ShieldCheck, Wrench } from "lucide-react";
 import Link from "next/link";
-import { Badge, type Tone } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Badge, Card, type Tone } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
 import type { AgentRun, RunStatus, TraceStep, TraceStepKind } from "@/lib/types";
 import { cn, formatInr, formatMs } from "@/lib/utils";

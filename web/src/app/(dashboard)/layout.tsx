@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import "../globals.css";
+import type { ReactNode } from "react";
+import { AppGlobalStyle, StyleProvider } from "@/styles";
+import "../globals.css"; // Tailwind, until every dashboard area has moved to styled-components
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const sans = Geist({ variable: "--font-body", subsets: ["latin"] });
+const mono = Geist_Mono({ variable: "--font-code", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "Staffly", template: "%s · Staffly" },
@@ -20,17 +15,18 @@ export const metadata: Metadata = {
 // Runs before paint so the saved or OS theme applies without a light-mode flash.
 const themeScript = `(function(){try{var t=localStorage.getItem("staffly-theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}})()`;
 
-export default function DashboardRootLayout({ children }: { children: React.ReactNode }) {
+export default function DashboardRootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-full font-sans">{children}</body>
+      <body>
+        <StyleProvider>
+          <AppGlobalStyle />
+          {children}
+        </StyleProvider>
+      </body>
     </html>
   );
 }

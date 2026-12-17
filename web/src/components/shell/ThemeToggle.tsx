@@ -2,34 +2,36 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { IconButton } from "@/components/ui";
 
-type Theme = "light" | "dark";
+type Mode = "light" | "dark";
 
+// The mode lives on <html data-theme>: the root layout's script sets it before the first paint.
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return () => observer.disconnect();
 }
 
-function getTheme(): Theme {
+function getMode(): Mode {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+/** Switches the dashboard between light and dark, and remembers the choice. */
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, getTheme, () => "light" as Theme);
-  const next: Theme = theme === "dark" ? "light" : "dark";
+  const mode = useSyncExternalStore(subscribe, getMode, () => "light" as Mode);
+  const next: Mode = mode === "dark" ? "light" : "dark";
 
   return (
-    <button
+    <IconButton
       type="button"
       onClick={() => {
         document.documentElement.dataset.theme = next;
         localStorage.setItem("staffly-theme", next);
       }}
       aria-label={`Switch to ${next} mode`}
-      className="inline-flex size-9 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-fg"
     >
-      {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-    </button>
+      {mode === "dark" ? <Sun /> : <Moon />}
+    </IconButton>
   );
 }

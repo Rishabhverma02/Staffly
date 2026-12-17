@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { TraceViewer } from "@/components/traces/trace-viewer";
-import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
-import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ApiErrorNotice, PageHeader, Skeleton } from "@/components/ui";
+import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError, nullIfNotFound } from "@/lib/api-client";
 

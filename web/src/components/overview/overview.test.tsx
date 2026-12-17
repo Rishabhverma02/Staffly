@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { niceMax } from "@/components/charts/line-chart";
-import { ApiErrorNotice, apiErrorHint, loadOrError } from "@/components/ui/api-error";
+import { ApiErrorNotice } from "@/components/ui";
+import { apiErrorHint, loadOrError } from "@/lib/apiErrors";
 import { ApiError } from "@/lib/api-client";
 import { makeStats } from "@/test/fixtures";
 

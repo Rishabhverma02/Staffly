@@ -2,7 +2,7 @@
 
 import { Archive, Bot, Hand, RotateCcw } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui";
 import { setConversationStatusAction } from "@/lib/actions";
 import type { ConversationStatus } from "@/lib/types";
 

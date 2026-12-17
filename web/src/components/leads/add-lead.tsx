@@ -2,8 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useId, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Button, Card } from "@/components/ui";
 import { createLeadAction, type ActionResult } from "@/lib/actions";
 import { activeTemplate } from "@/lib/template";
 

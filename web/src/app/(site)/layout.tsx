@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { Footer, Header } from "@/components/site";
-import { StyleProvider } from "@/styles";
+import { SiteGlobalStyle, StyleProvider } from "@/styles";
 
 // The public website (home, privacy, terms, data deletion, contact). It has its own root layout.
 // Home page sections are in _landing, the policy page layout in _legal, other pages' parts in <page>/_components.
 // See docs/FRONTEND_STRUCTURE.md.
 
-const sans = Geist({ variable: "--font-site-sans", subsets: ["latin"] });
-const mono = Geist_Mono({ variable: "--font-site-mono", subsets: ["latin"] });
+const sans = Geist({ variable: "--font-body", subsets: ["latin"] });
+const mono = Geist_Mono({ variable: "--font-code", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: {
@@ -26,6 +26,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <StyleProvider>
+          <SiteGlobalStyle />
           <Header />
           <main>{children}</main>
           <Footer />

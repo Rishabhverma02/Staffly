@@ -1,7 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { site } from "@/components/site";
-import { renderWithTheme } from "@/test/renderWithTheme";
 import DataDeletionPage from "../data-deletion/page";
 import PrivacyPage from "../privacy/page";
 import TermsPage from "../terms/page";
@@ -14,14 +13,14 @@ const pages = [
 
 describe("policy pages", () => {
   it.each(pages)("%s shows its title, date and the contact email", (title, Page) => {
-    renderWithTheme(<Page />);
+    render(<Page />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
     expect(screen.getByText(`Last updated: ${site.updated}`)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: site.email }).length).toBeGreaterThan(0);
   });
 
   it.each(pages)("%s lists every section in its contents, linked to it", (title, Page) => {
-    const { container } = renderWithTheme(<Page />);
+    const { container } = render(<Page />);
     const toc = within(screen.getByRole("navigation", { name: "On this page" }));
     const links = toc.getAllByRole("link");
     expect(links).toHaveLength(container.querySelectorAll("article h2").length);

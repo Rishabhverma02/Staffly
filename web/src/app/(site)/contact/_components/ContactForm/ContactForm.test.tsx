@@ -1,8 +1,7 @@
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { site } from "@/components/site";
-import { renderWithTheme } from "@/test/renderWithTheme";
 import { ContactForm } from "./ContactForm";
 import { buildMailto } from "./contactForm.utils";
 
@@ -29,7 +28,7 @@ describe("contact form", () => {
   it("opens the email to us when submitted", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();
-    renderWithTheme(<ContactForm onSend={onSend} />);
+    render(<ContactForm onSend={onSend} />);
     await user.type(screen.getByLabelText("Your name"), "Asha");
     await user.type(screen.getByLabelText("Business name"), "Sharma Realty");
     await user.type(screen.getByLabelText("Message"), "Hello");
@@ -44,7 +43,7 @@ describe("contact form", () => {
   it("does not send without the required details", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();
-    renderWithTheme(<ContactForm onSend={onSend} />);
+    render(<ContactForm onSend={onSend} />);
     await user.click(screen.getByRole("button", { name: /write the email/i }));
     expect(onSend).not.toHaveBeenCalled();
   });

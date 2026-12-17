@@ -15,9 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Badge, type Tone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Badge, Button, Card, type Tone } from "@/components/ui";
 import { answerAction, dismissAction, takeOverAction, type ActionResult } from "@/lib/actions";
 import { timeAgo } from "@/lib/format";
 import type { Approval, ApprovalDecision, ApprovalKind } from "@/lib/types";

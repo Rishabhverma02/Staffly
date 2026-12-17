@@ -25,3 +25,8 @@ export const navItems = [
   { href: "/dashboard/evals", label: "Evals", Icon: FlaskConical },
   { href: "/dashboard/settings", label: "Settings", Icon: Settings },
 ];
+
+/** Whether a nav item is the current page: Overview only on its own path, others also on their sub-pages. */
+export function isActive(href: string, pathname: string) {
+  return href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
+}

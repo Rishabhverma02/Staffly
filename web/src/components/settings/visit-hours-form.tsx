@@ -3,7 +3,7 @@
 // When visits can be booked. The AI only offers and books free slots inside these hours.
 
 import { useId, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui";
 import { updateVisitHoursAction, type ActionResult } from "@/lib/actions";
 import type { VisitHours } from "@/lib/types";
 import { cn } from "@/lib/utils";

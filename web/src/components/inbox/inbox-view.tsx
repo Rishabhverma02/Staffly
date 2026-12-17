@@ -4,8 +4,7 @@
 import { Activity, Bot, CircleAlert, FileText, Hand, UserRound } from "lucide-react";
 import Link from "next/link";
 import { AgentBadge, ChannelBadge, LanguageBadge, ScoreBadge, StageBadge } from "@/components/domain-badges";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Badge, Card } from "@/components/ui";
 import { clockTime, formatDuration, formatPhone, leadLabel, timeAgo } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
 import type { Conversation, ConversationDetail, ConversationStatus, DeliveryStatus, Lead, Message } from "@/lib/types";

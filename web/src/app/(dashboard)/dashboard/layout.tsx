@@ -1,11 +1,11 @@
-import { Suspense } from "react";
-import { PendingBadge } from "@/components/shell/pending-badge";
-import { MobileNav, Sidebar } from "@/components/shell/sidebar";
-import { Topbar } from "@/components/shell/topbar";
+import { Suspense, type ReactNode } from "react";
+import { MobileNav, Sidebar, Topbar } from "@/components/shell";
+import { PendingBadge } from "@/components/shell/PendingBadge";
+import { Column, Frame, Main } from "./layout.styled";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen">
+    <Frame>
       <Sidebar
         badges={{
           "/dashboard/approvals": (
@@ -15,11 +15,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           ),
         }}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <Column>
         <Topbar />
         <MobileNav />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
-      </div>
-    </div>
+        <Main>{children}</Main>
+      </Column>
+    </Frame>
   );
 }

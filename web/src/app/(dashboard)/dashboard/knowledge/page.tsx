@@ -3,10 +3,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { DocumentsTable } from "@/components/knowledge/documents-table";
 import { AddTextForm, TryQuestion, UploadForm } from "@/components/knowledge/knowledge-controls";
-import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ApiErrorNotice, Card, CardBody, CardHeader, PageHeader, Skeleton } from "@/components/ui";
+import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
 

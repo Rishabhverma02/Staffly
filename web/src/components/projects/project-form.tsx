@@ -4,7 +4,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useId, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui";
 import { saveProjectAction } from "@/lib/actions";
 import {
   PROJECT_STATUSES,

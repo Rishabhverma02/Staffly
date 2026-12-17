@@ -1,10 +1,7 @@
 import { Play } from "lucide-react";
 import type { Metadata } from "next";
 import { StatTile } from "@/components/charts/stat-tile";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import { Badge, Button, Card, CardHeader, PageHeader } from "@/components/ui";
 import { evalRuns } from "@/lib/mock-data";
 import { formatInr, formatMs } from "@/lib/utils";
 

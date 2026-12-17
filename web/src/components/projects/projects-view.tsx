@@ -5,9 +5,7 @@
 
 import { Check, FileSearch, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody } from "@/components/ui/card";
+import { Badge, Button, Card, CardBody } from "@/components/ui";
 import {
   deleteProjectAction,
   extractProjectsAction,

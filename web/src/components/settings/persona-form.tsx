@@ -4,7 +4,7 @@
 // reply already uses it.
 
 import { useId, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui";
 import { updatePersonaAction, type ActionResult } from "@/lib/actions";
 import type { Persona } from "@/lib/types";
 

@@ -6,12 +6,8 @@ import { CalendarConnection, type ConnectOutcome } from "@/components/settings/c
 import { PersonaForm } from "@/components/settings/persona-form";
 import { VisitHoursForm } from "@/components/settings/visit-hours-form";
 import { WhatsAppConnection } from "@/components/settings/whatsapp-connection";
-import { ApiErrorNotice, loadOrError } from "@/components/ui/api-error";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ApiErrorNotice, Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from "@/components/ui";
+import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
 import { workspace } from "@/lib/mock-data";
@@ -138,11 +134,11 @@ export default function SettingsPage({ searchParams }: { searchParams: SearchPar
 
         <Card>
           <CardHeader title="Workspace" />
-          <CardBody className="divide-y divide-border py-2">
+          <div className="divide-y divide-border px-5 py-2">
             <Row label="Business name" value={workspace.name} />
             <Row label="Plan" value={workspace.plan} />
             <Row label="Reply languages" value="English, Hindi, Hinglish" hint="The AI replies in the customer's language." />
-          </CardBody>
+          </div>
         </Card>
 
         <Card>
@@ -194,11 +190,11 @@ export default function SettingsPage({ searchParams }: { searchParams: SearchPar
 
         <Card>
           <CardHeader title="Guardrails" description="Limits the AI cannot cross on its own." />
-          <CardBody className="divide-y divide-border py-2">
+          <div className="divide-y divide-border px-5 py-2">
             {guardrails.map((g) => (
               <Row key={g.label} {...g} />
             ))}
-          </CardBody>
+          </div>
         </Card>
       </div>
     </>

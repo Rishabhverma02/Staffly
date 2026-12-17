@@ -1,5 +1,5 @@
 import { Bot, Flame, Globe, Mail, MessageCircle, Snowflake, Sun } from "lucide-react";
-import { Badge, type Tone } from "@/components/ui/badge";
+import { Badge, type Tone } from "@/components/ui";
 import { activeTemplate } from "@/lib/template";
 import type { AgentName, Channel, Language, LeadScore, LeadStage } from "@/lib/types";
 

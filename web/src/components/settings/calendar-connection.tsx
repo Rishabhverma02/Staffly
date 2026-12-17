@@ -5,8 +5,7 @@
 
 import { CalendarCheck, CircleAlert } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge, Button } from "@/components/ui";
 import { connectCalendarAction, disconnectCalendarAction, type ActionResult } from "@/lib/actions";
 import { timeAgo } from "@/lib/format";
 import type { CalendarStatus } from "@/lib/types";

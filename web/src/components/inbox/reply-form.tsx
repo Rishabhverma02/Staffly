@@ -2,7 +2,7 @@
 
 import { Send } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui";
 import { sendReplyAction, type ActionResult } from "@/lib/actions";
 
 /** A person replies in a conversation. Sending pauses the AI there (the API sets human_handling). */

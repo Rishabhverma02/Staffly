@@ -50,6 +50,7 @@ Folders whose names start with `_` are **private**: Next.js never turns them int
 | Hooks | `use` + PascalCase | `useLeadsTable.ts` |
 | Other modules | camelCase | `apiClient.ts`, `format.ts`, `content.ts` |
 | Next.js special files | Next.js's names | `page.tsx`, `layout.tsx`, `error.tsx` |
+| Their styles | Special file name + `.styled.ts` | `layout.styled.ts`, `error.styled.ts` |
 
 Name files after the component, not `styled.ts` or `types.ts`: with ten tabs open, `Hero.styled.ts` tells you where you are, and you can find any file by searching for its name.
 
@@ -144,6 +145,8 @@ Styles used by several components in one folder go in `shared.styled.ts` in that
 - Put `"use client"` on the components that render styled-components, use state or effects, or handle events, and nowhere higher.
 - Load data on the server and pass it down as props. Changes go through Server Actions in `src/lib/actions.ts`.
 - Every `*.styled.ts` file starts with `"use client"`. Without it, a server file that imports it (even through an `index.ts`) fails to build.
+- A server component may still arrange styled pieces, as long as it passes them only plain props (text, numbers, other elements; no functions). `ApiErrorNotice`, `Topbar` and the dashboard `layout.tsx` work this way, and stay on the server.
+- Code that imports `src/lib/api.ts` (which is `server-only`) must not be listed in an `index.ts` that client code imports, or the client import breaks. Import it by its own path instead, as the dashboard layout does with `@/components/shell/PendingBadge`.
 
 ## Imports and index files
 
@@ -171,6 +174,16 @@ Styles used by several components in one folder go in `shared.styled.ts` in that
 - Use the shared pieces in `components/ui` before writing a new button or card.
 - Media queries use the theme's breakpoints: `${({ theme }) => theme.mobile} { … }`.
 
+### The dashboard's theme
+
+- The website uses the top level of the theme (`theme.color`, `theme.mobile`…). The dashboard uses `theme.app`: `theme.app.color.surface`, `theme.app.radius.md`, `theme.app.desktop`.
+- Dashboard colours have a light and a dark value, listed in `src/styles/appPalette.ts`. `AppGlobalStyle` writes them as CSS variables (`--surface`, `--accent-soft`…), and `theme.app.color.surface` is just `var(--surface)`. Switching mode only changes `data-theme` on `<html>`: nothing re-renders and nothing flashes.
+- To add a colour, add it to both modes in `appPalette.ts`; the variable and `theme.app.color` entry follow on their own. `alpha` works on these colours too.
+
+### While Tailwind is still in the dashboard
+
+Some dashboard screens still use Tailwind classes until they move over. A styled-components rule wins over a Tailwind class on the same element, so a shared ui component must not set a property that a caller changes with `className` (for example padding on `CardBody`). If a caller needs something different, give it its own element or a prop.
+
 ## Copy and data
 
 Long text and lists that a page shows (features, FAQs, steps) go in a `content.ts` next to the components, so you can change wording without touching layout.
@@ -178,7 +191,7 @@ Long text and lists that a page shows (features, FAQs, steps) go in a `content.t
 ## Tests
 
 - Tests sit next to the code they test: `Team.test.tsx` beside `Team.tsx`, and `page.test.tsx` beside a `page.tsx`.
-- Render styled components with `renderWithTheme` from `@/test/renderWithTheme`.
+- Use plain `render` from `@testing-library/react`: the Vitest setup (`web/vitest.setup.ts`) wraps every render in the theme.
 - Test what a person sees and does (roles, labels, text), not class names.
 - Run them with `npm test` in `web/`. On Windows, run Vitest from PowerShell, not Git Bash.
 
