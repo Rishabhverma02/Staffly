@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, errorMessage, nullIfNotFound, TENANT_HEADER, toQuery } from "./api-client";
+import { ApiError, createApiClient, errorMessage, nullIfNotFound, TENANT_HEADER, toQuery } from "./apiClient";
 
 const TENANT = "00000000-0000-4000-8000-000000000001";
 

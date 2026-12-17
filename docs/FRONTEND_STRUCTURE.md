@@ -2,7 +2,7 @@
 
 How the web app (`web/`) is organised, and the rules to follow when you add to it. The aim: open any folder and know where everything is.
 
-> **Migration almost done.** The website and every dashboard page follow these rules; see `web/src/app/(site)` and `web/src/app/(dashboard)/dashboard/*/_components` for working examples, and `contact/_components/ContactForm/` for a full component folder. Tailwind is still installed until its removal in the last step, but no page uses its classes any more.
+> The website and every dashboard page follow these rules: see `web/src/app/(site)` and `web/src/app/(dashboard)/dashboard/*/_components` for working examples, and `contact/_components/ContactForm/` for a full component folder.
 
 ## The short version
 
@@ -35,9 +35,9 @@ web/src/
     shell/                    Dashboard sidebar and top bar
     conversation/             Chat screen parts shared by the inbox and the test chat
   hooks/                      Hooks used by more than one feature (useServerAction)
-  lib/                        Code that isn't React: API client, Server Actions, formatting
+  lib/                        Code that isn't React: API client (apiClient.ts, api.ts), Server Actions, formatting
   styles/                     Theme, global styles, styled-components setup
-  types/                      Shared domain types (Lead, Visit, Project…)
+  types/                      Shared domain types, one file per area (lead.ts, visit.ts…); import from "@/types"
   test/                       Test fixtures and helpers
 ```
 
@@ -178,18 +178,22 @@ Styles used by several components in one folder go in `shared.styled.ts` in that
 - In a form, a field under its label is `FormInput`, `FormSelect` or `FormTextArea`: full width, 4px below the label. See `leads/_components/AddLead/AddLeadForm.tsx`.
 - Space a component's children with flex or grid `gap`, not `& > * + * { margin-top }`. A child that resets its own margin (`margin: 0`) silently wins over the parent's rule.
 - A component that takes children or a slot (`actions`, `action`) styles its own parts as their own styled components, never with element rules such as `h1 { … }` or `p { … }` on its box. Element rules reach into whatever is passed in: `PageHeader` once styled every `p` in its actions, including the Add lead form's note.
-- While a screen moves from Tailwind, copy its line heights as Tailwind wrote them. Tailwind's `text-sm` is 14px with a line-height of `20 / 14`, a ratio, so smaller text and badges inside get a smaller line. A fixed `line-height: 20px` makes them taller. Where a 14px block holds a badge or smaller text, use `line-height: ${20 / 14};`.
+- Write line heights as ratios where a block holds smaller text: 14px text with `line-height: ${20 / 14};` (20px lines), not `line-height: 20px`. A badge or 12px note inside then gets a line that fits its own size; a fixed 20px makes it taller.
 - Media queries use the theme's breakpoints: `${({ theme }) => theme.mobile} { … }`.
 
 ### The dashboard's theme
 
-- The website uses the top level of the theme (`theme.color`, `theme.mobile`…). The dashboard uses `theme.app`: `theme.app.color.surface`, `theme.app.radius.md`, and the breakpoints `theme.app.sm`/`md`/`lg`/`xl` (640/768/1024/1280px, the same widths as Tailwind’s, so a `lg:` class becomes `${({ theme }) => theme.app.lg}`).
+- The website uses the top level of the theme (`theme.color`, `theme.mobile`…). The dashboard uses `theme.app`: `theme.app.color.surface`, `theme.app.radius.md`, and the breakpoints `theme.app.sm`/`md`/`lg`/`xl` (640/768/1024/1280px), used as `${({ theme }) => theme.app.lg} { … }`.
 - Dashboard colours have a light and a dark value, listed in `src/styles/appPalette.ts`. `AppGlobalStyle` writes them as CSS variables (`--surface`, `--accent-soft`…), and `theme.app.color.surface` is just `var(--surface)`. Switching mode only changes `data-theme` on `<html>`: nothing re-renders and nothing flashes.
 - To add a colour, add it to both modes in `appPalette.ts`; the variable and `theme.app.color` entry follow on their own. `alpha` works on these colours too.
 
-### While Tailwind is still installed
+### The dashboard's base reset
 
-No screen uses Tailwind classes any more, but Tailwind's base reset still applies (no margins on headings and paragraphs, tables with collapsed borders, inherited fonts in form fields). Styled components set these themselves where they matter, so removing Tailwind changes nothing; do the same in new components.
+`AppGlobalStyle` starts the dashboard from a clean base (`src/styles/appReset.styled.ts`): no margins or padding on any element, headings at the size of the text around them, unstyled lists and links, tables with collapsed borders, form fields that inherit the page font and have no background, `code` in the mono font, and a page line height of 1.5. So a new component sets every margin, size and weight it wants; it never has to undo a browser default.
+
+The reset's rules are as weak as CSS allows, so any styled component overrides them. Change the reset itself with care: every screen was built on it.
+
+- A visually hidden element (`VisuallyHidden`, `visuallyHidden`) is absolutely positioned. Inside a box that scrolls sideways (`overflow-x: auto`), give the box `position: relative`, or the hidden element escapes the scroll and the whole page scrolls on a phone. See the knowledge page's `TableCard`.
 
 ## Copy and data
 

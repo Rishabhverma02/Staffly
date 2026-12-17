@@ -3,7 +3,7 @@
 import { CalendarClock, Check, MessageSquareText, UserX, X } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
 import { formatPhone } from "@/lib/format";
-import type { Booking } from "@/lib/types";
+import type { Booking } from "@/types";
 import { VISIT_STATUS, visitTime } from "@/lib/visits";
 import { Reschedule } from "./Reschedule";
 import { useVisitRow } from "./useVisitRow";

@@ -1,7 +1,7 @@
 // Agent runs and their steps. Server-rendered: the selected run is in the URL (?t=…), so a trace
 // can be linked from the inbox and the test chat.
 
-import type { AgentRun } from "@/lib/types";
+import type { AgentRun } from "@/types";
 import { RunDetail } from "./RunDetail";
 import { RunList } from "./RunList";
 import { InlineLink, Layout, NoticeCard } from "./TraceViewer.styled";

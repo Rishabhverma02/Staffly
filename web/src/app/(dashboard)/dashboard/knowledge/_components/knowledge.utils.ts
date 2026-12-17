@@ -1,4 +1,4 @@
-import type { KnowledgeDocument } from "@/lib/types";
+import type { KnowledgeDocument } from "@/types";
 
 /** Passages the AI can search: only indexed documents count. */
 export function searchablePassages(documents: KnowledgeDocument[]): number {

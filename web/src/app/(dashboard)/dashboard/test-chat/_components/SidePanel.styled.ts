@@ -76,7 +76,7 @@ export const Steps = styled.ol`
   }
 `;
 
-// A ratio, not 20px, so the 13px step name gets a matching smaller line (as Tailwind's text-sm did).
+// A ratio, not 20px, so the 13px step name gets a matching smaller line.
 export const StepHead = styled.p`
   display: flex;
   align-items: center;

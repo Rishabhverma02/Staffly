@@ -4,7 +4,7 @@ import styled from "styled-components";
 import { alpha } from "@/styles";
 
 // A table of records: muted column headings, a line between rows, a tint on the row under the pointer.
-// Line heights are ratios, as Tailwind's text sizes were, so smaller text inside a cell keeps its size.
+// Line heights are ratios, so smaller text inside a cell keeps its size.
 export const DataTable = styled.table`
   width: 100%;
   border-collapse: collapse;

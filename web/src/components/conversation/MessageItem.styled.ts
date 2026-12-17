@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import styled, { css } from "styled-components";
-import type { Message } from "@/lib/types";
+import type { Message } from "@/types";
 
 export const SystemNote = styled.li`
   text-align: center;

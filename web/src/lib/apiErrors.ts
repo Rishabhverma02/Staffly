@@ -1,4 +1,4 @@
-import { ApiError } from "@/lib/api-client";
+import { ApiError } from "@/lib/apiClient";
 
 /** What to do about an API failure, in a developer's terms (until login, only developers see this). */
 export function apiErrorHint(error: ApiError): string | null {

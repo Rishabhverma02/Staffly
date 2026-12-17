@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { KnowledgeDocument } from "@/lib/types";
+import type { KnowledgeDocument } from "@/types";
 
 const actions = vi.hoisted(() => ({ deleteDocumentAction: vi.fn() }));
 vi.mock("@/lib/actions", () => actions);

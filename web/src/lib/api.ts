@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createApiClient } from "./api-client";
+import { createApiClient } from "./apiClient";
 
 // The API client the app uses. Server-only: the business ID and API address stay on the server,
 // and the browser only ever talks to Next.js (pages and Server Actions).

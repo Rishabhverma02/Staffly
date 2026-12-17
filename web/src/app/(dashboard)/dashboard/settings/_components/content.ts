@@ -1,6 +1,6 @@
 import { Hash, Mail, Sheet } from "lucide-react";
-import { workspace } from "@/lib/mock-data";
-import { formatInr } from "@/lib/utils";
+import { workspace } from "@/lib/mockData";
+import { formatRupees } from "@/lib/format";
 
 // Example data for the cards that aren't wired to the API yet.
 
@@ -11,7 +11,7 @@ export const integrations = [
 ];
 
 export const guardrails = [
-  { label: "Monthly AI spend cap", value: formatInr(workspace.aiSpendCapInr, 0), hint: "The AI pauses and alerts you at the cap." },
+  { label: "Monthly AI spend cap", value: formatRupees(workspace.aiSpendCapInr, 0), hint: "The AI pauses and alerts you at the cap." },
   { label: "Visits outside visit hours", value: "Go to a person", hint: "The AI only books free slots inside your visit hours." },
   { label: "Prompt-injection protection", value: "On", hint: "Suspicious messages are blocked and logged." },
   { label: "Mask phone numbers & emails", value: "On", hint: "PII is masked before any LLM call." },

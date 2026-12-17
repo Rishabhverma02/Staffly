@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Persona } from "@/lib/types";
+import type { Persona } from "@/types";
 import { calendarOutcome, samplePhrase, slotLengthLabel, slotsPerDay } from "./settings.utils";
 
 const priya: Persona = { name: "Priya", gender: "female", tone: "friendly", emojis: true };

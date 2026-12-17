@@ -1,8 +1,8 @@
 import { CircleAlert } from "lucide-react";
 import { RunStatusBadge } from "@/components/domain-badges";
 import { Badge, Card } from "@/components/ui";
-import type { AgentRun } from "@/lib/types";
-import { formatInr, formatMs } from "@/lib/utils";
+import type { AgentRun } from "@/types";
+import { formatMs, formatRupees } from "@/lib/format";
 import {
   Bar,
   Duration,
@@ -39,7 +39,7 @@ export function RunDetail({ run }: { run: AgentRun }) {
           Latency <span className="tabular">{formatMs(run.totalMs)}</span>
         </Figure>
         <Figure>
-          Cost <span className="tabular">{formatInr(run.costInr)}</span>
+          Cost <span className="tabular">{formatRupees(run.costInr)}</span>
         </Figure>
       </Summary>
 
@@ -88,7 +88,7 @@ export function RunDetail({ run }: { run: AgentRun }) {
                   {formatMs(s.durationMs)}
                 </Duration>
                 <Duration $width={48} $muted className="tabular">
-                  {s.costInr ? formatInr(s.costInr) : ""}
+                  {s.costInr ? formatRupees(s.costInr) : ""}
                 </Duration>
               </Timing>
             </Step>

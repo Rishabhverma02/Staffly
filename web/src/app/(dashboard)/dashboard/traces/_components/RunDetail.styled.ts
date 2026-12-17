@@ -116,7 +116,7 @@ export const StepIcon = styled.span<{ $blocked: boolean }>`
   }
 `;
 
-// A ratio, not 20px, so the 13px step name gets a matching smaller line (as Tailwind's text-sm did).
+// A ratio, not 20px, so the 13px step name gets a matching smaller line.
 export const StepName = styled.p`
   display: flex;
   flex-wrap: wrap;

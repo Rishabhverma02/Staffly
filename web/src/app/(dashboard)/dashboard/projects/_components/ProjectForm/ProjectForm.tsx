@@ -5,7 +5,7 @@
 import { useId } from "react";
 import { Button, ErrorText, FieldLabel, FormInput, FormSelect, FormTextArea } from "@/components/ui";
 import { PROJECT_STATUSES, type ProjectDraft } from "@/lib/projects";
-import type { ProjectStatus } from "@/lib/types";
+import type { ProjectStatus } from "@/types";
 import { ConfigurationRows } from "./ConfigurationRows";
 import { Footer, Form, Halves, Pair } from "./ProjectForm.styled";
 import { useProjectForm } from "./useProjectForm";

@@ -33,7 +33,7 @@ import type {
   TestChatReply,
   VisitHours,
   WhatsAppSettings,
-} from "./types";
+} from "@/types";
 
 export const TENANT_HEADER = "X-Tenant-ID";
 

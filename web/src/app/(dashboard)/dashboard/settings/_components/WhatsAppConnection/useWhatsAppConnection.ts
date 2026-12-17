@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setWhatsAppAction, type ActionResult } from "@/lib/actions";
-import type { WhatsAppSettings } from "@/lib/types";
+import type { WhatsAppSettings } from "@/types";
 
 /** The phone number ID being typed, saving it, and disconnecting (saving it empty). */
 export function useWhatsAppConnection(settings: WhatsAppSettings) {

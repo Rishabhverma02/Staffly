@@ -3,7 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { Button, ErrorText } from "@/components/ui";
 import { rescheduleVisitAction, type ActionResult } from "@/lib/actions";
-import type { Booking } from "@/lib/types";
+import type { Booking } from "@/types";
 import { useFreeSlots } from "./useFreeSlots";
 import { NotifyLabel, RescheduleForm, SlotLabel, SlotSelect } from "./VisitRow.styled";
 

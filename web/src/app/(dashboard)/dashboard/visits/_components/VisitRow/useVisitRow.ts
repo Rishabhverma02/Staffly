@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setVisitStatusAction, type ActionResult } from "@/lib/actions";
-import type { Booking } from "@/lib/types";
+import type { Booking } from "@/types";
 
 /** A visit's actions: mark it done or a no-show, cancel it, or open the reschedule form. */
 export function useVisitRow(visit: Booking, now: string) {

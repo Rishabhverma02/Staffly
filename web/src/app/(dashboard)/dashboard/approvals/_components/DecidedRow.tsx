@@ -3,7 +3,7 @@
 import { CircleCheck } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
-import type { Approval } from "@/lib/types";
+import type { Approval } from "@/types";
 import { chatHref, decisionMeta } from "./approvals.utils";
 import { Exchange, LeadLink, Replaced, Row, RowMain, SentLabel, Summary, When } from "./DecidedRow.styled";
 

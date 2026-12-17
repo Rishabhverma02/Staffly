@@ -3,7 +3,7 @@ import { Fact, Facts, FactValue, PanelHeading, SidePanel } from "@/components/co
 import { ScoreBadge, StageBadge } from "@/components/domain-badges";
 import { formatDuration, formatPhone, leadLabel, timeAgo } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
-import type { Lead } from "@/lib/types";
+import type { Lead } from "@/types";
 import { Avatar, Badges, Contact, Identity, IdentityText, Name } from "./LeadPanel.styled";
 
 /** Who the customer is and what the AI has learned about them. Shown on wide screens. */

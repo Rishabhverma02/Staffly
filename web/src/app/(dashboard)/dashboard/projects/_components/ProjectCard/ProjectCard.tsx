@@ -4,7 +4,7 @@ import { Check, MapPin, Pencil, Trash2 } from "lucide-react";
 import { Badge, Button, CheckboxLabel, ErrorText } from "@/components/ui";
 import { formatPriceRange } from "@/lib/format";
 import { statusLabel } from "@/lib/projects";
-import type { Project } from "@/lib/types";
+import type { Project } from "@/types";
 import { Points } from "./Points";
 import {
   Badges,

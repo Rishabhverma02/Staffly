@@ -6,7 +6,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { Tone } from "@/components/ui";
-import type { Approval, ApprovalDecision, ApprovalKind } from "@/lib/types";
+import type { Approval, ApprovalDecision, ApprovalKind } from "@/types";
 
 /** What each kind of question is called, its icon, and an example answer for the answer box. */
 export const kindMeta: Record<ApprovalKind, { label: string; Icon: typeof ShieldCheck; example: string }> = {

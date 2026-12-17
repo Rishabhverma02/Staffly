@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { updateVisitHoursAction, type ActionResult } from "@/lib/actions";
-import type { VisitHours } from "@/lib/types";
+import type { VisitHours } from "@/types";
 import { slotsPerDay } from "../settings.utils";
 
 /** The hours being edited, how many slots they make, and saving them. */

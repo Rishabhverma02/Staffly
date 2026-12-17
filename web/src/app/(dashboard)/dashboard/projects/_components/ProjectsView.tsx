@@ -7,7 +7,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Button, Card, CardBody } from "@/components/ui";
 import { draftFromProject, emptyDraft } from "@/lib/projects";
-import type { Project } from "@/lib/types";
+import type { Project } from "@/types";
 import { FindInDocuments } from "./FindInDocuments";
 import { ProjectCard } from "./ProjectCard";
 import { ProjectForm } from "./ProjectForm";

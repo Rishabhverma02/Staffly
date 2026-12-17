@@ -18,7 +18,7 @@ import {
 } from "@/components/conversation";
 import { ChannelBadge, LanguageBadge } from "@/components/domain-badges";
 import { leadLabel } from "@/lib/format";
-import type { Conversation, ConversationDetail, Lead } from "@/lib/types";
+import type { Conversation, ConversationDetail, Lead } from "@/types";
 import { ConversationList } from "./ConversationList";
 import { statusBanner, type InboxFilter } from "./inbox.utils";
 import { LeadPanel } from "./LeadPanel";

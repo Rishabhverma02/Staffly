@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
-import { ApiError } from "@/lib/api-client";
+import { ApiError } from "@/lib/apiClient";
 import { AddLead, LeadsSkeleton, LeadsView, parseQuery } from "./_components";
 
 export const metadata: Metadata = { title: "Leads" };

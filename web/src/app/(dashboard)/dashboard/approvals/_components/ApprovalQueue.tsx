@@ -1,7 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui";
-import type { Approval } from "@/lib/types";
+import type { Approval } from "@/types";
 import { DecidedList, EmptyCard, PendingList, SectionHeading, Sections } from "./ApprovalQueue.styled";
 import { DecidedRow } from "./DecidedRow";
 import { PendingCard } from "./PendingCard";

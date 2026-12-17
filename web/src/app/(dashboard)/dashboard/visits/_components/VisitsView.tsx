@@ -5,7 +5,7 @@
 // AI can write to the customer about it.
 
 import { Card } from "@/components/ui";
-import type { Booking } from "@/lib/types";
+import type { Booking } from "@/types";
 import { byDay, visitDay } from "@/lib/visits";
 import { VisitRow } from "./VisitRow";
 import { DayHeading, Days, EmptyCard, VisitList } from "./VisitsView.styled";

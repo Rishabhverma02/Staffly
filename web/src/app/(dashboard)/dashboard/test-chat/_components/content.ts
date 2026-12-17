@@ -1,4 +1,4 @@
-import type { Conversation } from "@/lib/types";
+import type { Conversation } from "@/types";
 
 /** Messages worth trying: a price question in Hinglish, a visit, a discount, and an injection attempt. */
 export const suggestions = [

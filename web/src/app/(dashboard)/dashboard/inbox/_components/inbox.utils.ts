@@ -1,5 +1,5 @@
 import type { BannerTone } from "@/components/conversation";
-import type { ConversationStatus, Message } from "@/lib/types";
+import type { ConversationStatus, Message } from "@/types";
 
 export type InboxFilter = ConversationStatus | "all";
 

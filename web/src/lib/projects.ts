@@ -1,7 +1,7 @@
 // The project form works in what owners type (prices in lakh, one point per line); the API stores
 // rupees and lists. These convert between the two. Not a "use server" file, so it can export anything.
 
-import type { Project, ProjectCreate, ProjectStatus } from "./types";
+import type { Project, ProjectCreate, ProjectStatus } from "@/types";
 
 export const LAKH = 100_000;
 

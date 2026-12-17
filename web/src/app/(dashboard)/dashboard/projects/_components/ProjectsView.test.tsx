@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@/lib/types";
+import type { Project } from "@/types";
 
 const actions = vi.hoisted(() => ({
   saveProjectAction: vi.fn(),

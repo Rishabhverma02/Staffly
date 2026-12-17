@@ -1,5 +1,5 @@
 // Test data shaped exactly like the API's responses.
-import type { AgentRun, Approval, ConversationDetail, Lead, Message, OverviewStats } from "@/lib/types";
+import type { AgentRun, Approval, ConversationDetail, Lead, Message, OverviewStats } from "@/types";
 
 export const NOW = "2026-12-07T10:00:00.000Z";
 export const minutesAgo = (m: number) => new Date(new Date(NOW).getTime() - m * 60_000).toISOString();

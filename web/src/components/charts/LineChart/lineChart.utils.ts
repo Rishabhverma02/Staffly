@@ -1,4 +1,4 @@
-import type { DailyCount } from "@/lib/types";
+import type { DailyCount } from "@/types";
 
 export const HEIGHT = 220;
 export const PAD = { top: 16, right: 40, bottom: 28, left: 36 };

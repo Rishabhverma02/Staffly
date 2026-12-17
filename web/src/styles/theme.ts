@@ -76,7 +76,7 @@ export const theme = {
     sidebar: "240px",
     topbar: "56px",
     content: "1280px",
-    // Mobile first: each adds a layout from that width up. Same widths as Tailwind's sm/md/lg/xl.
+    // Mobile first: each adds a layout from that width up. 640, 768, 1024 and 1280px.
     sm: "@media (min-width: 640px)",
     md: "@media (min-width: 768px)", // sidebar appears
     lg: "@media (min-width: 1024px)",

@@ -61,6 +61,16 @@ export function formatInr(amount: number | null | undefined): string {
   return `₹${trim(amount / LAKH, 1)} L`;
 }
 
+/** An exact amount, for AI costs and spend: 0.42 → "₹0.42", (1500, 0) → "₹1,500". */
+export function formatRupees(amount: number, digits = 2): string {
+  return `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+/** 850 → "850ms", 1234 → "1.23s". */
+export function formatMs(ms: number): string {
+  return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms}ms`;
+}
+
 /** "₹45 L – ₹52 L", or one price when only one is known. */
 export function formatPriceRange(min: number | null, max: number | null): string {
   if (min === null && max === null) return "Price on request";

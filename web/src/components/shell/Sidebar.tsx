@@ -2,8 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { workspace } from "@/lib/mock-data";
-import { formatInr } from "@/lib/utils";
+import { workspace } from "@/lib/mockData";
+import { formatRupees } from "@/lib/format";
 import { isActive, navItems } from "./navItems";
 import { Aside, Brand, Logo, Meter, MeterFill, Nav, NavLink, Spend } from "./Sidebar.styled";
 
@@ -44,7 +44,7 @@ export function Sidebar({ badges = {} }: { badges?: Record<string, ReactNode> })
           <MeterFill $percent={spendPct} />
         </Meter>
         <p className="tabular">
-          {formatInr(workspace.aiSpendThisMonthInr, 0)} of {formatInr(workspace.aiSpendCapInr, 0)} cap
+          {formatRupees(workspace.aiSpendThisMonthInr, 0)} of {formatRupees(workspace.aiSpendCapInr, 0)} cap
         </p>
       </Spend>
     </Aside>

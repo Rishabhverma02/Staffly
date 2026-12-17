@@ -1,8 +1,8 @@
 import { Activity } from "lucide-react";
 import { RunStatusBadge } from "@/components/domain-badges";
 import { Badge, ErrorText } from "@/components/ui";
-import type { AgentRun } from "@/lib/types";
-import { formatMs } from "@/lib/utils";
+import type { AgentRun } from "@/types";
+import { formatMs } from "@/lib/format";
 import {
   Hint,
   PanelHead,

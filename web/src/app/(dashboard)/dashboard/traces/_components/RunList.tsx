@@ -1,8 +1,7 @@
 import { RunStatusBadge } from "@/components/domain-badges";
 import { RowHead, RowLink, RowTitle } from "@/components/ui";
-import { timeAgo } from "@/lib/format";
-import type { AgentRun } from "@/lib/types";
-import { formatMs } from "@/lib/utils";
+import { formatMs, timeAgo } from "@/lib/format";
+import type { AgentRun } from "@/types";
 import { ListCard, RunInput, RunMeta, Runs } from "./TraceViewer.styled";
 
 /** Recent runs, newest first. Each links to its trace (?t=…). */

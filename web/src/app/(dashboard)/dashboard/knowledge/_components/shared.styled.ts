@@ -21,7 +21,10 @@ export const SectionCard = styled(Card)`
   margin-top: 16px;
 `;
 
+// On a phone the table scrolls inside the card. position: relative keeps the hidden "Actions" header
+// (absolutely positioned) inside that scroll too; without it the whole page scrolled sideways.
 export const TableCard = styled(Card)`
+  position: relative;
   overflow-x: auto;
 `;
 

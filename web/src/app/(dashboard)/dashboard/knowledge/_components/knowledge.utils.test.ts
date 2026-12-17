@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { KnowledgeDocument } from "@/lib/types";
+import type { KnowledgeDocument } from "@/types";
 import { searchablePassages } from "./knowledge.utils";
 
 const doc = (status: KnowledgeDocument["status"], chunkCount: number) => ({ status, chunkCount }) as KnowledgeDocument;

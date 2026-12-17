@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { updateLeadStageAction } from "@/lib/actions";
-import type { LeadStage } from "@/lib/types";
+import type { LeadStage } from "@/types";
 
 /** Shows the new stage at once and puts the old one back if the API refuses. */
 export function useStageSelect(leadId: string, stage: LeadStage) {

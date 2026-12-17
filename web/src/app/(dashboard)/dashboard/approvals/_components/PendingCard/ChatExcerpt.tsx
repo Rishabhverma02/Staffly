@@ -1,7 +1,7 @@
 "use client";
 
 import { VisuallyHidden } from "@/components/ui";
-import type { Approval } from "@/lib/types";
+import type { Approval } from "@/types";
 import { speaker } from "../approvals.utils";
 import { Bubble, Excerpt, ExcerptItem, TeamTag } from "./PendingCard.styled";
 

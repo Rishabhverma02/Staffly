@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "./api-client";
+import { ApiError } from "./apiClient";
 
 // Server Actions call the API and then refresh the page. Both are replaced here.
 const api = vi.hoisted(() => ({

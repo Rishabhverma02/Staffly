@@ -1,5 +1,5 @@
 import { UsersRound } from "lucide-react";
-import type { Approval } from "@/lib/types";
+import type { Approval } from "@/types";
 import { AnswerLink, QuestionItem, QuestionNote } from "./TeamQuestion.styled";
 
 /** The customer asked something only the team can answer: it waits in Approvals. */

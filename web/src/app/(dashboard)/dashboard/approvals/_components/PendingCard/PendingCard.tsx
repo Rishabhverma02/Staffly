@@ -2,7 +2,7 @@
 
 import { Send, UserRound, X } from "lucide-react";
 import { Button, FormTextArea } from "@/components/ui";
-import type { Approval } from "@/lib/types";
+import type { Approval } from "@/types";
 import { kindMeta } from "../approvals.utils";
 import { ApprovalHeader } from "./ApprovalHeader";
 import { ChatExcerpt } from "./ChatExcerpt";

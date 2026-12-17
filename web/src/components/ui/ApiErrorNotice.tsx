@@ -1,7 +1,7 @@
 // A server component: pages pass it the ApiError itself, which can't be sent to the browser.
 // It only arranges styled pieces, so it needs no "use client".
 import { CircleAlert } from "lucide-react";
-import type { ApiError } from "@/lib/api-client";
+import type { ApiError } from "@/lib/apiClient";
 import { apiErrorHint } from "@/lib/apiErrors";
 import { NoticeCard, NoticeHint, NoticeMessage, NoticeTitle } from "./ApiErrorNotice.styled";
 

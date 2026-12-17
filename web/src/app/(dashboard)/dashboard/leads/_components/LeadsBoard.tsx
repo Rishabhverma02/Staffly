@@ -3,7 +3,7 @@
 import { ScoreBadge } from "@/components/domain-badges";
 import { leadLabel, timeAgo } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
-import type { Lead } from "@/lib/types";
+import type { Lead } from "@/types";
 import {
   Board,
   CardList,

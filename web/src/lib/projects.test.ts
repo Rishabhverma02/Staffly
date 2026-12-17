@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { draftFromProject, emptyDraft, parseLakh, projectFromDraft } from "./projects";
-import type { Project } from "./types";
+import type { Project } from "@/types";
 
 describe("parseLakh", () => {
   it("reads prices as owners write them", () => {

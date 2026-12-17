@@ -1,5 +1,5 @@
 import { Archive, Bot, Hand, RotateCcw } from "lucide-react";
-import type { ConversationStatus, DeliveryStatus } from "@/lib/types";
+import type { ConversationStatus, DeliveryStatus } from "@/types";
 
 /** What a WhatsApp message's delivery status says under it. Failures get their own line instead. */
 export const deliveryLabel: Record<Exclude<DeliveryStatus, "failed">, string> = {

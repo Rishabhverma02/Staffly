@@ -1,7 +1,7 @@
 import { Bot, Flame, Globe, Mail, MessageCircle, Snowflake, Sun } from "lucide-react";
 import { Badge, type Tone } from "@/components/ui";
 import { activeTemplate } from "@/lib/template";
-import type { AgentName, Channel, Language, LeadScore, LeadStage, RunStatus } from "@/lib/types";
+import type { AgentName, Channel, Language, LeadScore, LeadStage, RunStatus } from "@/types";
 import { ChannelIcon } from "./DomainBadges.styled";
 
 // Labels for the business's own words: channels, languages, agents, lead scores, stages and AI runs.

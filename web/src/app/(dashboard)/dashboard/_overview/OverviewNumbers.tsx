@@ -3,7 +3,7 @@ import { FunnelBars, LineChart, StatTile } from "@/components/charts";
 import { Card, CardBody, CardHeader } from "@/components/ui";
 import { changeVsYesterday, dayLabel, formatDuration, formatPercent } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
-import type { OverviewStats } from "@/lib/types";
+import type { OverviewStats } from "@/types";
 import { bookingRate, funnelRows } from "./overview.utils";
 import { FunnelNote, NeedsPersonLink, Rate } from "./OverviewNumbers.styled";
 import { ChartsRow, KeyNumbersGrid } from "./shared.styled";

@@ -1,7 +1,7 @@
 // Showing visits: days and times in the business's time zone, statuses in plain words.
 
 import { BUSINESS_TIME_ZONE } from "./format";
-import type { Booking, BookingStatus } from "./types";
+import type { Booking, BookingStatus } from "@/types";
 
 export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 

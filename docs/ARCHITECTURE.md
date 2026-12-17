@@ -49,9 +49,9 @@ Anything risky goes to a person for approval first.
 
 | Path | What it holds |
 |---|---|
-| `web/` | Next.js 16 app (App Router) with two root layouts: the public website at `/` in `src/app/(site)` (styled-components), and the dashboard at `/dashboard` in `src/app/(dashboard)/dashboard` (Tailwind v4). Server Components read the API; Server Actions write to it. |
-| `web/src/lib/types.ts` | Frontend domain types. Kept in step with `api/app/schemas/`. |
-| `web/src/lib/api.ts`, `actions.ts` | Server-only API client and the Server Actions the browser calls. The business ID never reaches the browser. |
+| `web/` | Next.js 16 app (App Router) with two root layouts: the public website at `/` in `src/app/(site)` and the dashboard at `/dashboard` in `src/app/(dashboard)/dashboard`. Both are styled with styled-components; the layout and naming rules are in [FRONTEND_STRUCTURE.md](FRONTEND_STRUCTURE.md). Server Components read the API; Server Actions write to it. |
+| `web/src/types/` | Frontend domain types, one file per area. Kept in step with `api/app/schemas/`. |
+| `web/src/lib/api.ts`, `apiClient.ts`, `actions.ts` | Server-only API client and the Server Actions the browser calls. The business ID never reaches the browser. |
 | `web/src/lib/template.ts` | The active industry template on the frontend. |
 | `api/app/api/routes/` | HTTP endpoints: webhooks, leads, approvals, health. |
 | `api/app/agents/` | LangGraph state, nodes and graph wiring; prompts; the LLM provider layer (`llm.py`). |

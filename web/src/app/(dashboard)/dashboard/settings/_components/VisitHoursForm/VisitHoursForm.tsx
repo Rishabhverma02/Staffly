@@ -4,7 +4,7 @@
 
 import { useId, type ChangeEvent } from "react";
 import { Button, FieldLabel, FormInput, FormSelect } from "@/components/ui";
-import type { VisitHours } from "@/lib/types";
+import type { VisitHours } from "@/types";
 import { DAY_NAMES } from "@/lib/visits";
 import { slotLengthLabel } from "../settings.utils";
 import { FormStack, SaveRow, Small } from "../shared.styled";

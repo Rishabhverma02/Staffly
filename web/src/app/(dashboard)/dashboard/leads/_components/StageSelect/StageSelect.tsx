@@ -1,7 +1,7 @@
 "use client";
 
 import { activeTemplate } from "@/lib/template";
-import type { LeadStage } from "@/lib/types";
+import type { LeadStage } from "@/types";
 import { CompactSelect, StageError } from "./StageSelect.styled";
 import { useStageSelect } from "./useStageSelect";
 

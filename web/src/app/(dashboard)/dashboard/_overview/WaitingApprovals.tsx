@@ -1,9 +1,9 @@
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { ApiErrorNotice, Card, CardHeader } from "@/components/ui";
-import type { ApiError } from "@/lib/api-client";
+import type { ApiError } from "@/lib/apiClient";
 import { timeAgo } from "@/lib/format";
-import type { Approval } from "@/lib/types";
+import type { Approval } from "@/types";
 import { riskTone } from "./overview.utils";
 import { CardLink, Item, ItemBody, ItemIcon, ItemList, ItemText } from "./shared.styled";
 import { ApprovalMeta, EmptyText, ErrorBox } from "./WaitingApprovals.styled";

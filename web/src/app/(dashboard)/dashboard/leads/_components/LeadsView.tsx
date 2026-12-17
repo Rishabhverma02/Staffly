@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Lead } from "@/lib/types";
+import type { Lead } from "@/types";
 import { LeadsBoard } from "./LeadsBoard";
 import { LeadsTable } from "./LeadsTable";
 import { type LeadsLayout, LeadsToolbar } from "./LeadsToolbar";

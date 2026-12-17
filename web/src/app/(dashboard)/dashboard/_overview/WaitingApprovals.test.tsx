@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@/lib/api-client";
+import { ApiError } from "@/lib/apiClient";
 import { makeApproval, NOW } from "@/test/fixtures";
 import { AgentActivity } from "./AgentActivity";
 import { WaitingApprovalsCard, WaitingApprovalsError, WaitingApprovalsList } from "./WaitingApprovals";

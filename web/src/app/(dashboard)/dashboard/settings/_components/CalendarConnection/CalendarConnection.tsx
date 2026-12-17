@@ -6,7 +6,7 @@
 import { CalendarCheck, CircleAlert } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
-import type { CalendarStatus } from "@/lib/types";
+import type { CalendarStatus } from "@/types";
 import { Note, Small, Stack } from "../shared.styled";
 import { Account, Detail, Grow, GrowText, Line, Muted, SyncError } from "./CalendarConnection.styled";
 import type { ConnectOutcome } from "./CalendarConnection.types";

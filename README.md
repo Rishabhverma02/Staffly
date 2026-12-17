@@ -44,7 +44,7 @@ uv run celery -A app.workers.celery_app worker --loglevel=info
 
 ## Stack
 
-Next.js · Tailwind · FastAPI · LangGraph · PostgreSQL + pgvector · Redis + Celery · Langfuse · Docker
+Next.js · styled-components · FastAPI · LangGraph · PostgreSQL + pgvector · Redis + Celery · Langfuse · Docker
 
 ## Roadmap
 

@@ -7,7 +7,7 @@ import {
   setProjectActiveAction,
   type ActionResult,
 } from "@/lib/actions";
-import type { Project } from "@/lib/types";
+import type { Project } from "@/types";
 
 /** A project's actions: confirm what the AI found, let the AI suggest it or not, or remove it. */
 export function useProjectCard(project: Project) {

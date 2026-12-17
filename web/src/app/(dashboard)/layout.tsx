@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppGlobalStyle, StyleProvider } from "@/styles";
-import "../globals.css"; // Tailwind, until every dashboard area has moved to styled-components
 
 const sans = Geist({ variable: "--font-body", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-code", subsets: ["latin"] });

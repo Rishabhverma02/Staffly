@@ -1,7 +1,7 @@
 // A server component: it has no state of its own, so it only arranges styled pieces.
 import { Bell, ChevronsUpDown, Search } from "lucide-react";
 import { IconButton, VisuallyHidden } from "@/components/ui";
-import { workspace } from "@/lib/mock-data";
+import { workspace } from "@/lib/mockData";
 import { activeTemplate } from "@/lib/template";
 import { ThemeToggle } from "./ThemeToggle";
 import { Avatar, Bar, End, SearchField, WorkspaceButton } from "./Topbar.styled";

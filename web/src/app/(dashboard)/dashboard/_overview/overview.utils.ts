@@ -1,6 +1,6 @@
 import { formatPercent } from "@/lib/format";
 import { activeTemplate } from "@/lib/template";
-import type { Approval, OverviewStats } from "@/lib/types";
+import type { Approval, OverviewStats } from "@/types";
 import type { AppColor } from "@/styles";
 
 /** Share of recent leads that reached a booking, e.g. "23%": the number most worth improving. */

@@ -1,7 +1,7 @@
 // Sample data for the screens whose API isn't built yet. All names and numbers are fictional.
 // Leads, conversations and overview numbers come from the API; each export here is replaced by its
 // checkpoint: evals (CP10), workspace (Phase 3).
-import type { EvalRun } from "./types";
+import type { EvalRun } from "@/types";
 
 export const workspace = {
   name: "Sharma Realty",

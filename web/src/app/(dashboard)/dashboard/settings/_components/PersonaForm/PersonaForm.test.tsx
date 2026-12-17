@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Persona } from "@/lib/types";
+import type { Persona } from "@/types";
 
 const actions = vi.hoisted(() => ({ updatePersonaAction: vi.fn() }));
 vi.mock("@/lib/actions", () => actions);

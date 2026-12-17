@@ -3,7 +3,7 @@
 import { ScoreBadge } from "@/components/domain-badges";
 import { DataTable, Td, Th } from "@/components/ui";
 import { formatDuration, formatPhone, leadLabel, timeAgo } from "@/lib/format";
-import type { Lead } from "@/lib/types";
+import type { Lead } from "@/types";
 import { qualificationSummary } from "./leads.utils";
 import { LeadContact, LeadName, SummaryCell, TableCard } from "./LeadsTable.styled";
 import { StageSelect } from "./StageSelect";

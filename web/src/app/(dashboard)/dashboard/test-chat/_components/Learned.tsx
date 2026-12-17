@@ -1,7 +1,7 @@
 import { Fact, FactValue } from "@/components/conversation";
 import { ScoreBadge, StageBadge } from "@/components/domain-badges";
 import { activeTemplate } from "@/lib/template";
-import type { Lead } from "@/lib/types";
+import type { Lead } from "@/types";
 import { LearnedFacts, LearnedSection, PanelHead, PanelTitle } from "./SidePanel.styled";
 
 /** What the AI has learned about the test customer so far: saved to the lead as it would be for real. */

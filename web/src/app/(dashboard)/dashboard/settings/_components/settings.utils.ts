@@ -1,4 +1,4 @@
-import type { Persona, VisitHours } from "@/lib/types";
+import type { Persona, VisitHours } from "@/types";
 import type { ConnectOutcome } from "./CalendarConnection/CalendarConnection.types";
 
 /** What a customer would read, so the owner can hear the voice they're choosing. */

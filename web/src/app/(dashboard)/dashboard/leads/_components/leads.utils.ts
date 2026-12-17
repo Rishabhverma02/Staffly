@@ -1,5 +1,5 @@
 import { activeTemplate } from "@/lib/template";
-import type { Lead, LeadStage } from "@/lib/types";
+import type { Lead, LeadStage } from "@/types";
 
 /** The pipeline board's columns. Lost leads show only in the table. */
 export const boardStages: LeadStage[] = ["new", "qualified", "visit_booked", "negotiation", "won"];

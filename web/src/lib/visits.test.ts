@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Booking } from "./types";
+import type { Booking } from "@/types";
 import { byDay, localDate, visitDay, visitTime } from "./visits";
 
 const visit = (id: string, startsAt: string) => ({ id, startsAt }) as Booking;

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/lib/api-client";
+import { ApiError } from "@/lib/apiClient";
 import { ApiErrorNotice, Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from ".";
 
 describe("Button", () => {

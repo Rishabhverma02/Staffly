@@ -3,7 +3,7 @@
 import { Button, ErrorText } from "@/components/ui";
 import { useServerAction } from "@/hooks/useServerAction";
 import { setConversationStatusAction } from "@/lib/actions";
-import type { ConversationStatus } from "@/lib/types";
+import type { ConversationStatus } from "@/types";
 import { ActionsRow } from "./ConversationActions.styled";
 import { actionsFor } from "./conversation.utils";
 

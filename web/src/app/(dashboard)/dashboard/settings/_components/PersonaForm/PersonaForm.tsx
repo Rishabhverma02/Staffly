@@ -5,7 +5,7 @@
 
 import { useId } from "react";
 import { Button, FieldLabel, FormInput, FormSelect } from "@/components/ui";
-import type { Persona } from "@/lib/types";
+import type { Persona } from "@/types";
 import { samplePhrase } from "../settings.utils";
 import { FormStack, SaveRow, Small } from "../shared.styled";
 import { EmojiLabel, Fields, Sample } from "./PersonaForm.styled";

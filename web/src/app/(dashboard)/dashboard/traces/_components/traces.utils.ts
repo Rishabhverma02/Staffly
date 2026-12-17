@@ -1,5 +1,5 @@
 import { Bot, Brain, Database, PauseCircle, ShieldAlert, ShieldCheck, Wrench } from "lucide-react";
-import type { AgentRun, TraceStep, TraceStepKind } from "@/lib/types";
+import type { AgentRun, TraceStep, TraceStepKind } from "@/types";
 
 const kindMeta: Record<TraceStepKind, { label: string; Icon: typeof Bot }> = {
   agent: { label: "Agent", Icon: Bot },

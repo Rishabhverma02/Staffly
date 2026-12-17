@@ -2,7 +2,7 @@
 // the pipeline labels, and the lead sources. The core app stays industry-agnostic; only this changes.
 // The industry is not chosen yet. Real estate is the demo template.
 
-import type { LeadStage } from "./types";
+import type { LeadStage } from "@/types";
 
 export interface IndustryTemplate {
   id: string;

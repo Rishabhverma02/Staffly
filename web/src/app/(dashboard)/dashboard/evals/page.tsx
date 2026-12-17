@@ -1,7 +1,7 @@
 import { Play } from "lucide-react";
 import type { Metadata } from "next";
 import { Button, PageHeader } from "@/components/ui";
-import { evalRuns } from "@/lib/mock-data";
+import { evalRuns } from "@/lib/mockData";
 import { EvalsView } from "./_components";
 
 export const metadata: Metadata = { title: "Evals" };

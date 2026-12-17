@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ChatSkeleton } from "@/components/conversation";
 import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ApiError, nullIfNotFound } from "@/lib/api-client";
+import { ApiError, nullIfNotFound } from "@/lib/apiClient";
 import { loadOrError } from "@/lib/apiErrors";
 import { InboxView, parseFilter } from "./_components";
 

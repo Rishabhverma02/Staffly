@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { DailyCount } from "@/lib/types";
+import type { DailyCount } from "@/types";
 import { TipMuted, TipValue } from "../shared.styled";
 import {
   Area,

@@ -3,7 +3,7 @@ import { ChatRowLink, ListColumn, ScrollList } from "@/components/conversation";
 import { ChannelBadge } from "@/components/domain-badges";
 import { RowHead, RowPreview, RowTime, RowTitle } from "@/components/ui";
 import { leadLabel, timeAgo } from "@/lib/format";
-import type { Conversation } from "@/lib/types";
+import type { Conversation } from "@/types";
 import { EmptyList, FilterLink, FilterNav, StatusBadge } from "./ConversationList.styled";
 import { inboxFilters, inboxHref, preview, type InboxFilter } from "./inbox.utils";
 

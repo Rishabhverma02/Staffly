@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { updatePersonaAction, type ActionResult } from "@/lib/actions";
-import type { Persona } from "@/lib/types";
+import type { Persona } from "@/types";
 
 /** The persona being edited, whether it differs from the saved one, and saving it. */
 export function usePersonaForm(persona: Persona) {

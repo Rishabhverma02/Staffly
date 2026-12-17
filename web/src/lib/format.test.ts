@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   formatInr,
+  formatMs,
+  formatRupees,
   formatPriceRange,
   changeVsYesterday,
   clockTime,
@@ -106,5 +108,17 @@ describe("formatInr", () => {
     expect(formatPriceRange(4_500_000, null)).toBe("₹45 L");
     expect(formatPriceRange(4_500_000, 4_500_000)).toBe("₹45 L");
     expect(formatPriceRange(null, null)).toBe("Price on request");
+  });
+});
+
+describe("formatRupees and formatMs", () => {
+  it("shows exact amounts with Indian digit grouping", () => {
+    expect(formatRupees(0.42)).toBe("₹0.42");
+    expect(formatRupees(150000, 0)).toBe("₹1,50,000");
+  });
+
+  it("shows milliseconds below a second and seconds above", () => {
+    expect(formatMs(850)).toBe("850ms");
+    expect(formatMs(1234)).toBe("1.23s");
   });
 });

@@ -1,5 +1,5 @@
 import { CalendarCheck, MessageSquareReply, ShieldCheck, UserPlus } from "lucide-react";
-import type { AgentName } from "@/lib/types";
+import type { AgentName } from "@/types";
 
 /** What the AI did most recently. Sample data until the agents' actions are recorded (CP4). */
 export const sampleActivity: { agent: AgentName; text: string; time: string; Icon: typeof UserPlus }[] = [

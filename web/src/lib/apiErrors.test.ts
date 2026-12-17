@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "./api-client";
+import { ApiError } from "./apiClient";
 import { apiErrorHint, loadOrError } from "./apiErrors";
 
 describe("API errors on a page", () => {

@@ -3,7 +3,7 @@
 import { FileText, FileType, NotebookText } from "lucide-react";
 import { DataTable, Td, Th, VisuallyHidden } from "@/components/ui";
 import { formatBytes, timeAgo } from "@/lib/format";
-import type { DocumentKind, KnowledgeDocument } from "@/lib/types";
+import type { DocumentKind, KnowledgeDocument } from "@/types";
 import { searchablePassages } from "../knowledge.utils";
 import { DeleteDocumentButton } from "./DeleteDocumentButton";
 import { ActionCell, DocumentError, DocumentName, DocumentRow, Empty, Summary } from "./DocumentsTable.styled";

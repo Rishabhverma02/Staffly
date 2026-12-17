@@ -25,7 +25,7 @@ import {
 import { LanguageBadge } from "@/components/domain-badges";
 import { RowHead, RowPreview, RowTime, RowTitle } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
-import type { AgentRun, Approval, Conversation, ConversationDetail, Lead } from "@/lib/types";
+import type { AgentRun, Approval, Conversation, ConversationDetail, Lead } from "@/types";
 import { pausedNote } from "./content";
 import { LastRun } from "./LastRun";
 import { Learned } from "./Learned";

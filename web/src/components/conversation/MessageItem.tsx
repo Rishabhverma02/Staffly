@@ -2,7 +2,7 @@ import { Activity, Bot, CircleAlert, FileText } from "lucide-react";
 import { AgentBadge } from "@/components/domain-badges";
 import { Badge } from "@/components/ui";
 import { clockTime } from "@/lib/format";
-import type { Message } from "@/lib/types";
+import type { Message } from "@/types";
 import { deliveryLabel } from "./conversation.utils";
 import {
   Bubble,

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { EvalRun } from "@/lib/types";
+import type { EvalRun } from "@/types";
 import { EvalsView } from "./EvalsView";
 
 const run = (overrides: Partial<EvalRun>): EvalRun =>

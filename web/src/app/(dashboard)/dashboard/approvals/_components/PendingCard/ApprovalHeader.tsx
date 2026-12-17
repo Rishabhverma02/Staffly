@@ -3,7 +3,7 @@
 import { AlertTriangle, FlaskConical } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
-import type { Approval } from "@/lib/types";
+import type { Approval } from "@/types";
 import { chatHref, kindMeta, riskTone } from "../approvals.utils";
 import { ChatLink, Head, Who } from "./PendingCard.styled";
 

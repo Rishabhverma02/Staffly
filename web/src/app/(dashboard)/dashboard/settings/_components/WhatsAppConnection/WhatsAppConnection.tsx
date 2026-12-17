@@ -5,7 +5,7 @@
 
 import { CircleAlert, MessageCircle } from "lucide-react";
 import { Badge, FormInput } from "@/components/ui";
-import type { WhatsAppSettings } from "@/lib/types";
+import type { WhatsAppSettings } from "@/types";
 import { Stack } from "../shared.styled";
 import { useWhatsAppConnection } from "./useWhatsAppConnection";
 import {

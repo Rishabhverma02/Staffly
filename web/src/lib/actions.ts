@@ -6,7 +6,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { api } from "./api";
-import { ApiError } from "./api-client";
+import { ApiError } from "./apiClient";
 import { MAX_UPLOAD_BYTES } from "./knowledge";
 import { projectFromDraft, type ProjectDraft } from "./projects";
 import type {
@@ -21,7 +21,7 @@ import type {
   LeadStage,
   PersonaGender,
   PersonaTone,
-} from "./types";
+} from "@/types";
 
 export type ActionResult = { ok: true; error?: undefined } | { ok: false; error: string };
 

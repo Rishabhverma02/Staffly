@@ -2,8 +2,8 @@
 
 import { StatTile } from "@/components/charts";
 import { Td, Th } from "@/components/ui";
-import type { EvalRun } from "@/lib/types";
-import { formatInr, formatMs } from "@/lib/utils";
+import type { EvalRun } from "@/types";
+import { formatMs, formatRupees } from "@/lib/format";
 import { lowerIsBetter, passRate, percentChange } from "./evals.utils";
 import {
   LiveBadge,
@@ -33,7 +33,7 @@ export function EvalsView({ runs }: { runs: EvalRun[] }) {
         />
         <StatTile
           label="Cost per conversation"
-          value={formatInr(latest.avgCostInr)}
+          value={formatRupees(latest.avgCostInr)}
           delta={lowerIsBetter(percentChange(latest.avgCostInr, previous.avgCostInr), versus)}
         />
         <StatTile
@@ -84,7 +84,7 @@ export function EvalsView({ runs }: { runs: EvalRun[] }) {
                     {r.passed}/{r.cases}
                   </Td>
                   <Td $align="right" className="tabular">
-                    {formatInr(r.avgCostInr)}
+                    {formatRupees(r.avgCostInr)}
                   </Td>
                   <Td $align="right" className="tabular">
                     {formatMs(r.p50LatencyMs)}

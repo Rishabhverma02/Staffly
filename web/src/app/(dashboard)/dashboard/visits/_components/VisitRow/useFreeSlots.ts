@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadAvailabilityAction } from "@/lib/actions";
-import type { FreeSlot } from "@/lib/types";
+import type { FreeSlot } from "@/types";
 
 /** The free times a visit can move to, loaded once when the form opens. `slots` is null while loading. */
 export function useFreeSlots() {

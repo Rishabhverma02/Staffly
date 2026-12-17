@@ -2,7 +2,7 @@
 
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { Badge } from "@/components/ui";
-import type { DocumentStatus } from "@/lib/types";
+import type { DocumentStatus } from "@/types";
 import { Spinner } from "./DocumentsTable.styled";
 
 /** Whether the AI can use a document yet. */
