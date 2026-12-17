@@ -2,6 +2,10 @@ import { Bot, Flame, Globe, Mail, MessageCircle, Snowflake, Sun } from "lucide-r
 import { Badge, type Tone } from "@/components/ui";
 import { activeTemplate } from "@/lib/template";
 import type { AgentName, Channel, Language, LeadScore, LeadStage } from "@/lib/types";
+import { ChannelIcon } from "./DomainBadges.styled";
+
+// Labels for the business's own words: channels, languages, agents, lead scores and stages.
+// No "use client": these render on the server or the client, wherever they are used.
 
 const channelMeta: Record<Channel, { label: string; Icon: typeof Mail }> = {
   whatsapp: { label: "WhatsApp", Icon: MessageCircle },
@@ -11,10 +15,15 @@ const channelMeta: Record<Channel, { label: string; Icon: typeof Mail }> = {
 
 export function ChannelBadge({ channel, iconOnly }: { channel: Channel; iconOnly?: boolean }) {
   const { label, Icon } = channelMeta[channel];
-  if (iconOnly) return <Icon aria-label={label} className="size-3.5 text-muted" />;
+  if (iconOnly)
+    return (
+      <ChannelIcon role="img" aria-label={label}>
+        <Icon aria-hidden />
+      </ChannelIcon>
+    );
   return (
     <Badge>
-      <Icon className="size-3" aria-hidden /> {label}
+      <Icon aria-hidden /> {label}
     </Badge>
   );
 }
@@ -35,7 +44,7 @@ const agentLabel: Record<AgentName, string> = {
 export function AgentBadge({ agent }: { agent: AgentName }) {
   return (
     <Badge tone="accent">
-      <Bot className="size-3" aria-hidden /> {agentLabel[agent]}
+      <Bot aria-hidden /> {agentLabel[agent]}
     </Badge>
   );
 }
@@ -50,7 +59,7 @@ export function ScoreBadge({ score }: { score: LeadScore }) {
   const { label, tone, Icon } = scoreMeta[score];
   return (
     <Badge tone={tone}>
-      <Icon className="size-3" aria-hidden /> {label}
+      <Icon aria-hidden /> {label}
     </Badge>
   );
 }

@@ -1,6 +1,6 @@
 // Display formatting. Pure functions: `now` is passed in, so output is predictable and testable.
 
-import type { Delta } from "@/components/charts/stat-tile";
+import type { Delta } from "@/components/charts";
 
 /** All tenants are Indian businesses for now (matches BUSINESS_TZ in the API). */
 export const BUSINESS_TIME_ZONE = "Asia/Kolkata";

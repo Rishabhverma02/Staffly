@@ -12,7 +12,7 @@ export const Bar = styled.nav`
   border-bottom: 1px solid ${({ theme }) => theme.app.color.border};
   background: ${({ theme }) => theme.app.color.surface};
 
-  ${({ theme }) => theme.app.desktop} {
+  ${({ theme }) => theme.app.md} {
     display: none;
   }
 `;

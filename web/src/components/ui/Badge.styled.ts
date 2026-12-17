@@ -25,4 +25,10 @@ export const BadgeBox = styled.span<{ $tone: Tone }>`
   font-weight: 500;
   background: ${({ $tone, theme }) => theme.app.color[tones[$tone].bg]};
   color: ${({ $tone, theme }) => theme.app.color[tones[$tone].fg]};
+
+  & > svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+  }
 `;

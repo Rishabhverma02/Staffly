@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from ".";
+import { ApiError } from "@/lib/api-client";
+import { ApiErrorNotice, Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from ".";
 
 describe("Button", () => {
   it("is a button that passes clicks and attributes through", () => {
@@ -64,5 +65,15 @@ describe("Skeleton", () => {
   it("is hidden from screen readers", () => {
     const { container } = render(<Skeleton />);
     expect(container.firstChild).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+describe("ApiErrorNotice", () => {
+  it("renders the message as an alert, with a hint for a developer", () => {
+    render(<ApiErrorNotice error={new ApiError(0, "Can't reach the Staffly API")} what="leads" />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load leads");
+    expect(alert).toHaveTextContent("Can't reach the Staffly API");
+    expect(alert).toHaveTextContent("uvicorn");
   });
 });

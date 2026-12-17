@@ -16,7 +16,7 @@ export const Bar = styled.header`
   background: ${({ theme }) => alpha(theme.app.color.surface, 0.85)};
   backdrop-filter: blur(8px);
 
-  ${({ theme }) => theme.app.desktop} {
+  ${({ theme }) => theme.app.md} {
     padding: 0 24px;
   }
 `;
@@ -44,7 +44,7 @@ export const WorkspaceButton = styled.button`
   }
   svg { width: 14px; height: 14px; color: ${({ theme }) => theme.app.color.muted}; }
 
-  ${({ theme }) => theme.app.small} {
+  ${({ theme }) => theme.app.sm} {
     small { display: inline; }
   }
 `;
@@ -85,7 +85,7 @@ export const SearchField = styled.label`
   input::placeholder { color: ${({ theme }) => theme.app.color.muted}; }
   input:focus { border-color: ${({ theme }) => theme.app.color.accent}; }
 
-  ${({ theme }) => theme.app.small} {
+  ${({ theme }) => theme.app.sm} {
     display: block;
   }
 `;

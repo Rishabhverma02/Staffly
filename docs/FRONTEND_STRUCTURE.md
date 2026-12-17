@@ -24,6 +24,8 @@ web/src/
         page.tsx
         _components/          Parts used only by /contact
     (dashboard)/dashboard/    The logged-in app
+      page.tsx                Overview
+      _overview/              Parts of the overview (a `_components/` here would look shared by every page below)
       inbox/
         page.tsx
         _components/          Parts used only by /dashboard/inbox
@@ -170,13 +172,13 @@ Styles used by several components in one folder go in `shared.styled.ts` in that
 - Take every colour, size, radius, shadow and breakpoint from the theme in `src/styles/theme.ts` (`${({ theme }) => theme.color.ink}`); never type a hex value into a component.
 - For a see-through version of a theme colour, use `alpha`: `${({ theme }) => alpha(theme.color.brand, 0.2)}`.
 - Props that only steer styles start with `$` (`$variant`, `$active`), so they never reach the HTML.
-- No inline `style={{…}}`. Write a styled component, even a small one.
+- No inline `style={{…}}`. Write a styled component, even a small one. The one exception: a position that changes on every pointer move (a chart tooltip) goes in `.attrs(() => ({ style }))` on the styled component, so it does not create a new class each time. See `LineChart.styled.ts`.
 - Use the shared pieces in `components/ui` before writing a new button or card.
 - Media queries use the theme's breakpoints: `${({ theme }) => theme.mobile} { … }`.
 
 ### The dashboard's theme
 
-- The website uses the top level of the theme (`theme.color`, `theme.mobile`…). The dashboard uses `theme.app`: `theme.app.color.surface`, `theme.app.radius.md`, `theme.app.desktop`.
+- The website uses the top level of the theme (`theme.color`, `theme.mobile`…). The dashboard uses `theme.app`: `theme.app.color.surface`, `theme.app.radius.md`, and the breakpoints `theme.app.sm`/`md`/`lg`/`xl` (640/768/1024/1280px, the same widths as Tailwind’s, so a `lg:` class becomes `${({ theme }) => theme.app.lg}`).
 - Dashboard colours have a light and a dark value, listed in `src/styles/appPalette.ts`. `AppGlobalStyle` writes them as CSS variables (`--surface`, `--accent-soft`…), and `theme.app.color.surface` is just `var(--surface)`. Switching mode only changes `data-theme` on `<html>`: nothing re-renders and nothing flashes.
 - To add a colour, add it to both modes in `appPalette.ts`; the variable and `theme.app.color` entry follow on their own. `alpha` works on these colours too.
 

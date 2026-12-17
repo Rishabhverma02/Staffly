@@ -1,5 +1,5 @@
 // Test data shaped exactly like the API's responses.
-import type { AgentRun, ConversationDetail, Lead, Message, OverviewStats } from "@/lib/types";
+import type { AgentRun, Approval, ConversationDetail, Lead, Message, OverviewStats } from "@/lib/types";
 
 export const NOW = "2026-12-07T10:00:00.000Z";
 export const minutesAgo = (m: number) => new Date(new Date(NOW).getTime() - m * 60_000).toISOString();
@@ -100,6 +100,28 @@ export function makeRun(overrides: Partial<AgentRun> = {}): AgentRun {
     costInr: 0.2,
     error: null,
     createdAt: minutesAgo(3),
+    ...overrides,
+  };
+}
+
+export function makeApproval(overrides: Partial<Approval> = {}): Approval {
+  return {
+    id: id("approval"),
+    kind: "discount",
+    risk: "high",
+    status: "pending",
+    decision: null,
+    summary: "Asked for a discount or an offer",
+    question: "Kuch discount milega?",
+    draft: "Main team se best offer check karke batati hoon.",
+    finalText: null,
+    leadId: "lead-1",
+    leadName: "Rohan Mehta",
+    isTest: false,
+    conversationId: "convo-1",
+    context: [],
+    createdAt: minutesAgo(12),
+    decidedAt: null,
     ...overrides,
   };
 }

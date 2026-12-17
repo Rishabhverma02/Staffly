@@ -69,13 +69,15 @@ export const theme = {
   app: {
     color: appColor, // var(--…) references, so light and dark switch without a re-render
     radius: { sm: "6px", md: "8px", lg: "12px", pill: "999px" },
+    shadow: { sm: "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)" },
     sidebar: "240px",
     topbar: "56px",
     content: "1280px",
-    // Mobile first: these add larger-screen layouts.
-    small: "@media (min-width: 640px)",
-    desktop: "@media (min-width: 768px)",
-    wide: "@media (min-width: 1280px)",
+    // Mobile first: each adds a layout from that width up. Same widths as Tailwind's sm/md/lg/xl.
+    sm: "@media (min-width: 640px)",
+    md: "@media (min-width: 768px)", // sidebar appears
+    lg: "@media (min-width: 1024px)",
+    xl: "@media (min-width: 1280px)",
   },
 } as const;
 

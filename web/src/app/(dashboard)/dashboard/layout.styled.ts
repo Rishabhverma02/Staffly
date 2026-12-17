@@ -22,7 +22,7 @@ export const Main = styled.main`
   margin: 0 auto;
   padding: 24px 16px;
 
-  ${({ theme }) => theme.app.desktop} {
+  ${({ theme }) => theme.app.md} {
     padding: 32px;
   }
 `;
