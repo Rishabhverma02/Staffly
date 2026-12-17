@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { AgentBadge, ChannelBadge, LanguageBadge, ScoreBadge, StageBadge } from ".";
+import { AgentBadge, ChannelBadge, LanguageBadge, RunStatusBadge, runStatusMeta, ScoreBadge, StageBadge } from ".";
 
 describe("domain badges", () => {
   it("names a channel in words, or as a labelled icon", () => {
@@ -26,5 +26,11 @@ describe("domain badges", () => {
   it("uses the industry template's stage names", () => {
     render(<StageBadge stage="visit_booked" />);
     expect(screen.getByText("Visit booked")).toBeInTheDocument();
+  });
+
+  it("has a label for every run status", () => {
+    expect(Object.values(runStatusMeta).map((m) => m.label)).toEqual(["Replied", "Blocked", "AI paused", "Failed"]);
+    render(<RunStatusBadge status="skipped" />);
+    expect(screen.getByText("AI paused")).toBeInTheDocument();
   });
 });

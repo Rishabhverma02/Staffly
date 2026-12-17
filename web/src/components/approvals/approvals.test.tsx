@@ -12,7 +12,7 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/lib/actions", () => actions);
 
 const { ApprovalQueue } = await import("./approval-queue");
-const { TeamQuestion } = await import("@/components/test-chat/test-chat-view");
+const { TeamQuestion } = await import("@/app/(dashboard)/dashboard/test-chat/_components/TeamQuestion");
 
 const now = "2026-12-09T10:00:00Z";
 const question: Approval = {

@@ -33,12 +33,14 @@ const sizes = {
     padding: 0 12px;
     font-size: 12px;
     line-height: 16px;
+    svg { width: 14px; height: 14px; }
   `,
   md: css`
     height: 36px;
     padding: 0 16px;
     font-size: 14px;
     line-height: 20px;
+    svg { width: 16px; height: 16px; }
   `,
 };
 

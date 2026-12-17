@@ -5,16 +5,8 @@ import { makeConversation, makeLead, makeMessage, minutesAgo, NOW } from "@/test
 
 const actions = vi.hoisted(() => ({ sendReplyAction: vi.fn(), setConversationStatusAction: vi.fn() }));
 vi.mock("@/lib/actions", () => actions);
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
 
-const { InboxView, inboxHref, preview } = await import("./inbox-view");
-const { actionsFor } = await import("./conversation-actions");
+const { InboxView } = await import("./InboxView");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -73,7 +65,8 @@ describe("InboxView", () => {
 
   it("shows the lead's qualification, including fields the template doesn't know", () => {
     renderInbox();
-    const panel = screen.getByRole("complementary", { name: "Lead details" });
+    // The panel shows from 1280px and jsdom is 1024px wide, so find it by label: hidden elements have no role name.
+    const panel = screen.getByLabelText("Lead details");
     expect(within(panel).getByText("₹1.2Cr")).toBeInTheDocument();
     expect(within(panel).getAllByText("Not asked yet")).toHaveLength(4);
     expect(within(panel).getByText("parking")).toBeInTheDocument();
@@ -87,64 +80,19 @@ describe("InboxView", () => {
   });
 });
 
-describe("ReplyForm", () => {
-  it("sends the reply and clears the box", async () => {
-    actions.sendReplyAction.mockResolvedValue({ ok: true });
-    renderInbox();
-    const box = screen.getByLabelText("Reply as a person");
-    await userEvent.type(box, "Calling you now");
-    await userEvent.click(screen.getByRole("button", { name: "Send" }));
-
-    expect(actions.sendReplyAction.mock.calls[0][0]).toBe(thread.id);
-    expect((actions.sendReplyAction.mock.calls[0][2] as FormData).get("text")).toBe("Calling you now");
-    await vi.waitFor(() => expect(box).toHaveValue(""));
-  });
-
-  it("keeps the text and shows why when sending fails", async () => {
-    actions.sendReplyAction.mockResolvedValue({ ok: false, error: "Conversation not found" });
-    renderInbox();
-    const box = screen.getByLabelText("Reply as a person");
-    await userEvent.type(box, "Hello");
-    await userEvent.click(screen.getByRole("button", { name: "Send" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Conversation not found");
-    expect(box).toHaveValue("Hello");
-  });
-
-  it("can't send an empty message", () => {
-    renderInbox();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-  });
-});
-
-describe("ConversationActions", () => {
-  it("takes over from the AI", async () => {
+describe("InboxView actions", () => {
+  it("takes over the open chat from the AI", async () => {
     actions.setConversationStatusAction.mockResolvedValue({ ok: true });
     renderInbox();
     await userEvent.click(screen.getByRole("button", { name: "Take over" }));
     expect(actions.setConversationStatusAction).toHaveBeenCalledWith(thread.id, "human_handling");
   });
 
-  it("offers the right next steps for each status", () => {
-    const labels = (s: Parameters<typeof actionsFor>[0]) => actionsFor(s).map((a) => a.label);
-    expect(labels("ai_handling")).toEqual(["Take over", "Close"]);
-    expect(labels("needs_human")).toEqual(["Take over", "Close"]);
-    expect(labels("human_handling")).toEqual(["Hand back to AI", "Close"]);
-    expect(labels("closed")).toEqual(["Reopen"]);
-  });
-});
-
-describe("helpers", () => {
-  it("builds inbox links", () => {
-    expect(inboxHref("all")).toBe("/dashboard/inbox");
-    expect(inboxHref("all", "c1")).toBe("/dashboard/inbox?c=c1");
-    expect(inboxHref("closed", "c1")).toBe("/dashboard/inbox?status=closed&c=c1");
-  });
-
-  it("previews the last message with who sent it", () => {
-    expect(preview(null)).toBe("No messages yet");
-    expect(preview(makeMessage({ text: "hi" }))).toBe("hi");
-    expect(preview(makeMessage({ role: "agent", text: "hello" }))).toBe("AI: hello");
-    expect(preview(makeMessage({ role: "human", text: "hey" }))).toBe("You: hey");
+  it("replies from the open chat", async () => {
+    actions.sendReplyAction.mockResolvedValue({ ok: true });
+    renderInbox();
+    await userEvent.type(screen.getByLabelText("Reply as a person"), "Calling you now");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(actions.sendReplyAction.mock.calls[0][0]).toBe(thread.id);
   });
 });

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { TestChatView } from "@/components/test-chat/test-chat-view";
-import { ApiErrorNotice, PageHeader, Skeleton } from "@/components/ui";
-import { loadOrError } from "@/lib/apiErrors";
+import { ChatSkeleton } from "@/components/conversation";
+import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ApiError, nullIfNotFound } from "@/lib/api-client";
+import { loadOrError } from "@/lib/apiErrors";
+import { TestChatView } from "./_components";
 
 export const metadata: Metadata = { title: "Test chat" };
 
@@ -16,7 +17,7 @@ export default function TestChatPage({ searchParams }: PageProps<"/dashboard/tes
         title="Test chat"
         description="Chat with your AI as a customer would. It goes through the same steps as a real WhatsApp message."
       />
-      <Suspense fallback={<Skeleton className="h-[calc(100vh-11rem)] min-h-[560px]" />}>
+      <Suspense fallback={<ChatSkeleton />}>
         <TestChat searchParams={searchParams} />
       </Suspense>
     </>

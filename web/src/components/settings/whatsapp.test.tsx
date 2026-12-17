@@ -8,7 +8,7 @@ const actions = vi.hoisted(() => ({ setWhatsAppAction: vi.fn(), sendReplyAction:
 vi.mock("@/lib/actions", () => actions);
 
 const { WhatsAppConnection } = await import("./whatsapp-connection");
-const { MessageItem } = await import("@/components/inbox/inbox-view");
+const { MessageItem } = await import("@/components/conversation");
 
 const notSetUp: WhatsAppSettings = {
   phoneNumberId: null,

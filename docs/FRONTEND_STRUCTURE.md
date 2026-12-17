@@ -33,7 +33,8 @@ web/src/
     ui/                       Shared building blocks: Button, Card, Badge, Container…
     site/                     Website header and footer
     shell/                    Dashboard sidebar and top bar
-  hooks/                      Hooks used by more than one feature
+    conversation/             Chat screen parts shared by the inbox and the test chat
+  hooks/                      Hooks used by more than one feature (useServerAction)
   lib/                        Code that isn't React: API client, Server Actions, formatting
   styles/                     Theme, global styles, styled-components setup
   types/                      Shared domain types (Lead, Visit, Project…)
@@ -172,8 +173,10 @@ Styles used by several components in one folder go in `shared.styled.ts` in that
 - Take every colour, size, radius, shadow and breakpoint from the theme in `src/styles/theme.ts` (`${({ theme }) => theme.color.ink}`); never type a hex value into a component.
 - For a see-through version of a theme colour, use `alpha`: `${({ theme }) => alpha(theme.color.brand, 0.2)}`.
 - Props that only steer styles start with `$` (`$variant`, `$active`), so they never reach the HTML.
-- No inline `style={{…}}`. Write a styled component, even a small one. The one exception: a position that changes on every pointer move (a chart tooltip) goes in `.attrs(() => ({ style }))` on the styled component, so it does not create a new class each time. See `LineChart.styled.ts`.
-- Use the shared pieces in `components/ui` before writing a new button or card.
+- No inline `style={{…}}`. Write a styled component, even a small one. The one exception: a position that changes on every pointer move, or comes from data with many possible values (a chart tooltip, a bar on a timeline), goes in `.attrs(() => ({ style }))` on the styled component, so it does not create a new class for each value. See `LineChart.styled.ts` and `RunDetail.styled.ts`.
+- Use the shared pieces in `components/ui` before writing a new one: `Button` (it sizes its own icons: 14px in `sm`, 16px in `md`), `Badge`, `Card`, `TextInput`/`TextArea`/`FieldLabel`, `ErrorText`, and `RowLink` for lists of things to open.
+- Space a component's children with flex or grid `gap`, not `& > * + * { margin-top }`. A child that resets its own margin (`margin: 0`) silently wins over the parent's rule.
+- While a screen moves from Tailwind, copy its line heights as Tailwind wrote them. Tailwind's `text-sm` is 14px with a line-height of `20 / 14`, a ratio, so smaller text and badges inside get a smaller line. A fixed `line-height: 20px` makes them taller. Where a 14px block holds a badge or smaller text, use `line-height: ${20 / 14};`.
 - Media queries use the theme's breakpoints: `${({ theme }) => theme.mobile} { … }`.
 
 ### The dashboard's theme
@@ -194,7 +197,9 @@ Long text and lists that a page shows (features, FAQs, steps) go in a `content.t
 
 - Tests sit next to the code they test: `Team.test.tsx` beside `Team.tsx`, and `page.test.tsx` beside a `page.tsx`.
 - Use plain `render` from `@testing-library/react`: the Vitest setup (`web/vitest.setup.ts`) wraps every render in the theme.
-- Test what a person sees and does (roles, labels, text), not class names.
+- Test what a person sees and does (roles, labels, text), not class names. When a test needs to check layout, read an attribute the styles also use, such as `data-side` on a chat message.
+- jsdom is 1024px wide and applies media queries. Something hidden at that width (the chat side panels show from 1280px) has no accessible name, so find it with `getByLabelText`, not `getByRole(…, { name })`.
+- On a very large page, prefer `getByText` and `getByLabelText` to `getByRole`: role queries inspect every element and can time out.
 - Run them with `npm test` in `web/`. On Windows, run Vitest from PowerShell, not Git Bash.
 
 ## Checklist for a new component

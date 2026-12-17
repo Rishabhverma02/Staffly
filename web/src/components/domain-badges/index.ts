@@ -1,2 +1,10 @@
-// Badges for channels, languages, agents, lead scores and stages. Import from "@/components/domain-badges".
-export { AgentBadge, ChannelBadge, LanguageBadge, ScoreBadge, StageBadge } from "./DomainBadges";
+// Badges for channels, languages, agents, lead scores, stages and AI runs. Import from "@/components/domain-badges".
+export {
+  AgentBadge,
+  ChannelBadge,
+  LanguageBadge,
+  RunStatusBadge,
+  runStatusMeta,
+  ScoreBadge,
+  StageBadge,
+} from "./DomainBadges";

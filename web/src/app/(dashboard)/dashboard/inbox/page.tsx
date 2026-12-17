@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { InboxView, inboxFilters } from "@/components/inbox/inbox-view";
-import { ApiErrorNotice, PageHeader, Skeleton } from "@/components/ui";
-import { loadOrError } from "@/lib/apiErrors";
+import { ChatSkeleton } from "@/components/conversation";
+import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ApiError, nullIfNotFound } from "@/lib/api-client";
-import type { ConversationStatus } from "@/lib/types";
+import { loadOrError } from "@/lib/apiErrors";
+import { InboxView, parseFilter } from "./_components";
 
 export const metadata: Metadata = { title: "Inbox" };
 
@@ -17,15 +17,11 @@ export default function InboxPage({ searchParams }: PageProps<"/dashboard/inbox"
         title="Inbox"
         description="Every WhatsApp, email and web chat conversation. The AI replies first; you can take over at any time."
       />
-      <Suspense fallback={<Skeleton className="h-[calc(100vh-11rem)] min-h-[560px]" />}>
+      <Suspense fallback={<ChatSkeleton />}>
         <Inbox searchParams={searchParams} />
       </Suspense>
     </>
   );
-}
-
-function parseFilter(value: unknown): ConversationStatus | "all" {
-  return inboxFilters.find((f) => f.id === value)?.id ?? "all";
 }
 
 async function Inbox({ searchParams }: Pick<PageProps<"/dashboard/inbox">, "searchParams">) {

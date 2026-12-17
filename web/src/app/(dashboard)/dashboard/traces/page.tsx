@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { TraceViewer } from "@/components/traces/trace-viewer";
-import { ApiErrorNotice, PageHeader, Skeleton } from "@/components/ui";
-import { loadOrError } from "@/lib/apiErrors";
+import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ApiError, nullIfNotFound } from "@/lib/api-client";
+import { loadOrError } from "@/lib/apiErrors";
+import { TraceViewer, TracesSkeleton } from "./_components";
 
 export const metadata: Metadata = { title: "Agent traces" };
 
@@ -16,7 +16,7 @@ export default function TracesPage({ searchParams }: PageProps<"/dashboard/trace
         title="Agent traces"
         description="Every step the AI took for a message: guardrails, routing and the agent that replied, with time and cost."
       />
-      <Suspense fallback={<Skeleton className="h-96" />}>
+      <Suspense fallback={<TracesSkeleton />}>
         <Traces searchParams={searchParams} />
       </Suspense>
     </>

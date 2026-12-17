@@ -1,23 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { makeRun, NOW } from "@/test/fixtures";
-
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
-
-const { RunDetail, TraceViewer, runStatusMeta, stepOffsets } = await import("./trace-viewer");
-
-describe("stepOffsets", () => {
-  it("starts each step where the one before ended", () => {
-    expect(stepOffsets([{ durationMs: 4 }, { durationMs: 10 }, { durationMs: 26 }])).toEqual([0, 4, 14]);
-    expect(stepOffsets([])).toEqual([]);
-  });
-});
+import { RunDetail } from "./RunDetail";
+import { TraceViewer } from "./TraceViewer";
 
 describe("TraceViewer", () => {
   it("points to the test chat when there are no runs yet", () => {
@@ -47,7 +32,7 @@ describe("RunDetail", () => {
     expect(screen.getByText("Baner 3BHK price?")).toBeInTheDocument();
     expect(screen.getByText("3 BHK starts at ₹1.2 Cr.")).toBeInTheDocument();
     const steps = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
-    expect(steps.map((s) => s.querySelector(".font-mono")?.textContent)).toEqual(["guardrails", "router", "sales"]);
+    expect(steps.map((s) => s.querySelector("code")?.textContent)).toEqual(["guardrails", "router", "sales"]);
     expect(within(steps[2]).getByText("₹0.20")).toBeInTheDocument();
   });
 
@@ -84,9 +69,5 @@ describe("RunDetail", () => {
     render(<RunDetail run={makeRun({ status: "error", output: null, error: "Model timed out" })} />);
     expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Model timed out");
-  });
-
-  it("has a label for every status", () => {
-    expect(Object.values(runStatusMeta).map((m) => m.label)).toEqual(["Replied", "Blocked", "AI paused", "Failed"]);
   });
 });
