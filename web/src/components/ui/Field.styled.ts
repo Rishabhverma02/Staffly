@@ -51,3 +51,37 @@ export const ErrorText = styled.p.attrs({ role: "alert" })<{ $small?: boolean }>
   line-height: ${({ $small }) => ($small ? "16px" : "20px")};
   color: ${({ theme }) => theme.app.color.criticalText};
 `;
+
+export const Select = styled.select`
+  ${fieldStyles}
+  height: 36px;
+`;
+
+// A field under its label, filling the width: the usual layout in a form.
+const stacked = css`
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+`;
+
+export const FormInput = styled(TextInput)`
+  ${stacked}
+`;
+
+export const FormSelect = styled(Select)`
+  ${stacked}
+`;
+
+export const FormTextArea = styled(TextArea)`
+  ${stacked}
+  resize: vertical;
+`;
+
+/** A checkbox with its label beside it. */
+export const CheckboxLabel = styled.label`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+`;

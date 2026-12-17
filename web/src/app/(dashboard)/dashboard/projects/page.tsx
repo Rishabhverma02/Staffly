@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ProjectsView } from "@/components/projects/projects-view";
-import { ApiErrorNotice, PageHeader, Skeleton } from "@/components/ui";
+import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
+import { ProjectsSkeleton, ProjectsView } from "./_components";
 
 export const metadata: Metadata = { title: "Projects" };
 
@@ -23,7 +23,7 @@ export default function ProjectsPage() {
         title="Projects"
         description="What you sell. The AI suggests only projects that fit the buyer's city, budget and needs, and asks before showing anything above their budget."
       />
-      <Suspense fallback={<Skeleton className="h-40" />}>
+      <Suspense fallback={<ProjectsSkeleton />}>
         <Projects />
       </Suspense>
     </>

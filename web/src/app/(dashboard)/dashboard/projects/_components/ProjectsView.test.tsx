@@ -12,7 +12,7 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/actions", () => actions);
 
-const { ProjectsView } = await import("./projects-view");
+const { ProjectsView } = await import("./ProjectsView");
 
 const project = (overrides: Partial<Project> = {}): Project => ({
   id: "p1",

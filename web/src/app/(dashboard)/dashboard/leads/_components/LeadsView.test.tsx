@@ -3,12 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeLead, NOW } from "@/test/fixtures";
 
-const actions = vi.hoisted(() => ({ createLeadAction: vi.fn(), updateLeadStageAction: vi.fn() }));
+const actions = vi.hoisted(() => ({ updateLeadStageAction: vi.fn() }));
 vi.mock("@/lib/actions", () => actions);
 vi.mock("next/form", () => ({ default: (props: React.ComponentProps<"form">) => <form {...props} /> }));
 
-const { AddLead } = await import("./add-lead");
-const { LeadsView, qualificationSummary } = await import("./leads-view");
+const { LeadsView } = await import("./LeadsView");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -49,12 +48,6 @@ describe("LeadsView", () => {
     rerender(<LeadsView leads={[]} total={0} query="zzz" now={NOW} />);
     expect(screen.getByText("No leads match “zzz”.")).toBeInTheDocument();
   });
-
-  it("summarises qualification in template order", () => {
-    const lead = makeLead({ qualification: { purpose: "Investment", budget: "₹60L", location: "Wakad" } });
-    expect(qualificationSummary(lead)).toBe("₹60L · Wakad · Investment");
-    expect(qualificationSummary(makeLead())).toBe("Not qualified yet");
-  });
 });
 
 describe("StageSelect (in the table)", () => {
@@ -70,35 +63,5 @@ describe("StageSelect (in the table)", () => {
     expect(actions.updateLeadStageAction).toHaveBeenCalledWith(lead.id, "won");
     expect(await screen.findByRole("alert")).toHaveTextContent("Lead not found");
     expect(select).toHaveValue("new");
-  });
-});
-
-describe("AddLead", () => {
-  async function openAndFill() {
-    render(<AddLead />);
-    await userEvent.click(screen.getByRole("button", { name: "Add lead" }));
-    await userEvent.type(screen.getByLabelText("Name"), "Rohan");
-    await userEvent.type(screen.getByLabelText("Phone"), "98765 43210");
-    await userEvent.selectOptions(screen.getByLabelText("Source"), "Referral");
-  }
-
-  it("sends the form and closes on success", async () => {
-    actions.createLeadAction.mockResolvedValue({ ok: true });
-    await openAndFill();
-    await userEvent.click(within(screen.getByRole("form")).getByRole("button", { name: "Add lead" }));
-
-    const data = actions.createLeadAction.mock.calls[0][1] as FormData;
-    expect(Object.fromEntries(data)).toMatchObject({ name: "Rohan", phone: "98765 43210", source: "Referral" });
-    expect(await screen.findByRole("button", { name: "Add lead" })).toBeInTheDocument();
-    expect(screen.queryByRole("form")).not.toBeInTheDocument();
-  });
-
-  it("shows the API's error and keeps what was typed", async () => {
-    actions.createLeadAction.mockResolvedValue({ ok: false, error: "A lead with this phone number already exists" });
-    await openAndFill();
-    await userEvent.click(within(screen.getByRole("form")).getByRole("button", { name: "Add lead" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
-    expect(screen.getByLabelText("Phone")).toHaveValue("98765 43210");
   });
 });

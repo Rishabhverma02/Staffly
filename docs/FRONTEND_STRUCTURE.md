@@ -174,8 +174,10 @@ Styles used by several components in one folder go in `shared.styled.ts` in that
 - For a see-through version of a theme colour, use `alpha`: `${({ theme }) => alpha(theme.color.brand, 0.2)}`.
 - Props that only steer styles start with `$` (`$variant`, `$active`), so they never reach the HTML.
 - No inline `style={{…}}`. Write a styled component, even a small one. The one exception: a position that changes on every pointer move, or comes from data with many possible values (a chart tooltip, a bar on a timeline), goes in `.attrs(() => ({ style }))` on the styled component, so it does not create a new class for each value. See `LineChart.styled.ts` and `RunDetail.styled.ts`.
-- Use the shared pieces in `components/ui` before writing a new one: `Button` (it sizes its own icons: 14px in `sm`, 16px in `md`), `Badge`, `Card`, `TextInput`/`TextArea`/`FieldLabel`, `ErrorText`, and `RowLink` for lists of things to open.
+- Use the shared pieces in `components/ui` before writing a new one: `Button` (it sizes its own icons: 14px in `sm`, 16px in `md`), `Badge`, `Card`, `TextInput`/`TextArea`/`Select`/`FieldLabel`, `ErrorText`, `CheckboxLabel`, `RowLink` for lists of things to open, and `DataTable` with `Th`/`Td` for tables of records.
+- In a form, a field under its label is `FormInput`, `FormSelect` or `FormTextArea`: full width, 4px below the label. See `leads/_components/AddLead/AddLeadForm.tsx`.
 - Space a component's children with flex or grid `gap`, not `& > * + * { margin-top }`. A child that resets its own margin (`margin: 0`) silently wins over the parent's rule.
+- A component that takes children or a slot (`actions`, `action`) styles its own parts as their own styled components, never with element rules such as `h1 { … }` or `p { … }` on its box. Element rules reach into whatever is passed in: `PageHeader` once styled every `p` in its actions, including the Add lead form's note.
 - While a screen moves from Tailwind, copy its line heights as Tailwind wrote them. Tailwind's `text-sm` is 14px with a line-height of `20 / 14`, a ratio, so smaller text and badges inside get a smaller line. A fixed `line-height: 20px` makes them taller. Where a 14px block holds a badge or smaller text, use `line-height: ${20 / 14};`.
 - Media queries use the theme's breakpoints: `${({ theme }) => theme.mobile} { … }`.
 

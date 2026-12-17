@@ -69,7 +69,10 @@ export const theme = {
   app: {
     color: appColor, // var(--…) references, so light and dark switch without a re-render
     radius: { sm: "6px", md: "8px", lg: "12px", pill: "999px" },
-    shadow: { sm: "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)" },
+    shadow: {
+      sm: "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+      lg: "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+    },
     sidebar: "240px",
     topbar: "56px",
     content: "1280px",

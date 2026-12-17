@@ -1,18 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Booking, VisitHours } from "@/lib/types";
+import type { Booking } from "@/lib/types";
 
 const actions = vi.hoisted(() => ({
   loadAvailabilityAction: vi.fn(),
   rescheduleVisitAction: vi.fn(),
   setVisitStatusAction: vi.fn(),
-  updateVisitHoursAction: vi.fn(),
 }));
 vi.mock("@/lib/actions", () => actions);
 
-const { VisitsView } = await import("./visits-view");
-const { VisitHoursForm, slotsPerDay } = await import("@/components/settings/visit-hours-form");
+const { VisitsView } = await import("./VisitsView");
 
 const NOW = "2026-12-08T04:30:00Z"; // Tue 8 Dec, 10:00 in India
 
@@ -117,46 +115,5 @@ describe("VisitsView", () => {
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
     expect(screen.getByText(/booked by the team/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-});
-
-describe("VisitHoursForm", () => {
-  const hours: VisitHours = {
-    days: [0, 1, 2, 3, 4, 5, 6],
-    start: "10:00",
-    end: "19:00",
-    slotMinutes: 60,
-    visitsPerSlot: 1,
-    noticeHours: 2,
-    daysAhead: 14,
-    timezone: "Asia/Kolkata",
-  };
-
-  it("counts the slots in a day", () => {
-    expect(slotsPerDay(hours)).toBe(9);
-    expect(slotsPerDay({ start: "10:00", end: "10:30", slotMinutes: 60 })).toBe(0);
-  });
-
-  it("saves changed days and times", async () => {
-    actions.updateVisitHoursAction.mockResolvedValue({ ok: true });
-    render(<VisitHoursForm hours={hours} booking="site visit" />);
-    const save = screen.getByRole("button", { name: "Save visit hours" });
-    expect(save).toBeDisabled();
-    expect(screen.getByText(/9 site visit slots a day, 1 at a time/)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Sun", pressed: true }));
-    await userEvent.selectOptions(screen.getByLabelText("Each site visit"), "90");
-    await userEvent.click(save);
-
-    expect(actions.updateVisitHoursAction).toHaveBeenCalledWith({ ...hours, days: [0, 1, 2, 3, 4, 5], slotMinutes: 90 });
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
-  });
-
-  it("shows the API's error", async () => {
-    actions.updateVisitHoursAction.mockResolvedValue({ ok: false, error: "The day must be at least one slot long." });
-    render(<VisitHoursForm hours={hours} booking="site visit" />);
-    await userEvent.click(screen.getByRole("button", { name: "Mon" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save visit hours" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("at least one slot long");
   });
 });

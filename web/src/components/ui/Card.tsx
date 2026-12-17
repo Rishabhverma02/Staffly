@@ -1,7 +1,7 @@
 "use client";
 
 import type { HTMLAttributes, ReactNode } from "react";
-import { CardBody, CardBox, CardHeaderBox } from "./Card.styled";
+import { CardBody, CardBox, CardDescription, CardHeaderBox, CardTitle } from "./Card.styled";
 
 export { CardBody };
 
@@ -25,8 +25,8 @@ export function CardHeader({
   return (
     <CardHeaderBox className={className}>
       <div>
-        <h2>{title}</h2>
-        {description && <p>{description}</p>}
+        <CardTitle>{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
       </div>
       {action}
     </CardHeaderBox>

@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { VisitsView } from "@/components/visits/visits-view";
-import { ApiErrorNotice, PageHeader, Skeleton } from "@/components/ui";
+import { ApiErrorNotice, PageHeader } from "@/components/ui";
 import { loadOrError } from "@/lib/apiErrors";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-client";
 import { activeTemplate } from "@/lib/template";
-import { cn } from "@/lib/utils";
+import { VisitsSkeleton, VisitsTabs, VisitsView } from "./_components";
 
 export const metadata: Metadata = { title: "Visits" };
 
-async function Visits({ searchParams }: Pick<PageProps<"/dashboard/visits">, "searchParams">) {
-  const { when } = await searchParams;
+type Props = Pick<PageProps<"/dashboard/visits">, "searchParams">;
+
+async function Visits({ searchParams }: Props) {
+  const past = (await searchParams).when === "past";
   await connection();
-  const past = when === "past";
   const visits = await loadOrError(() => api.listBookings({ when: past ? "past" : "upcoming" }));
   if (visits instanceof ApiError) return <ApiErrorNotice error={visits} what="your visits" />;
   return (
@@ -23,21 +22,8 @@ async function Visits({ searchParams }: Pick<PageProps<"/dashboard/visits">, "se
   );
 }
 
-async function Tabs({ searchParams }: Pick<PageProps<"/dashboard/visits">, "searchParams">) {
-  const { when } = await searchParams;
-  const past = when === "past";
-  const tab = (active: boolean) =>
-    cn("rounded-md px-3 py-1.5 text-xs font-medium", active ? "bg-surface shadow-sm" : "text-muted hover:text-inherit");
-  return (
-    <nav aria-label="Which visits" className="mb-4 inline-flex gap-1 rounded-lg bg-subtle p-1">
-      <Link href="/dashboard/visits" className={tab(!past)} aria-current={!past ? "page" : undefined}>
-        Upcoming
-      </Link>
-      <Link href="/dashboard/visits?when=past" className={tab(past)} aria-current={past ? "page" : undefined}>
-        Past
-      </Link>
-    </nav>
-  );
+async function Tabs({ searchParams }: Props) {
+  return <VisitsTabs past={(await searchParams).when === "past"} />;
 }
 
 export default function VisitsPage({ searchParams }: PageProps<"/dashboard/visits">) {
@@ -50,7 +36,7 @@ export default function VisitsPage({ searchParams }: PageProps<"/dashboard/visit
       <Suspense fallback={null}>
         <Tabs searchParams={searchParams} />
       </Suspense>
-      <Suspense fallback={<Skeleton className="h-40" />}>
+      <Suspense fallback={<VisitsSkeleton />}>
         <Visits searchParams={searchParams} />
       </Suspense>
     </>

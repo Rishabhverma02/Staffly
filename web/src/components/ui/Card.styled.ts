@@ -25,19 +25,21 @@ export const CardHeaderBox = styled.div`
   padding-top: 16px;
   padding-left: 20px;
   padding-right: 20px;
+`;
 
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 600;
-  }
-  p {
-    margin: 2px 0 0;
-    font-size: 12px;
-    line-height: 16px;
-    color: ${({ theme }) => theme.app.color.muted};
-  }
+// Own pieces rather than "h2" and "p" rules on the header, so nothing leaks into the action slot.
+export const CardTitle = styled.h2`
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+`;
+
+export const CardDescription = styled.p`
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: ${({ theme }) => theme.app.color.muted};
 `;
 
 export const CardBody = styled.div`
